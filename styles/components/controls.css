@@ -1,0 +1,202 @@
+/* Control Panel Component Styles */
+
+/* Base controls styling */
+.controls {
+  background-color: var(--surface-color);
+  padding: var(--spacing-lg);
+  border-radius: var(--border-radius-lg);
+  margin-bottom: var(--spacing-lg);
+  box-shadow: var(--shadow-sm);
+  text-align: center;
+}
+
+.controls h3 {
+  margin-bottom: var(--spacing-md);
+  color: var(--text-primary);
+  font-size: var(--font-size-lg);
+}
+
+/* Size buttons container */
+.size-buttons {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: var(--spacing-md);
+  flex-wrap: wrap;
+}
+
+/* Current size display */
+.current-size {
+  font-size: var(--font-size-base);
+  color: var(--text-secondary);
+  font-weight: bold;
+}
+
+#current-size-label {
+  color: var(--primary-color);
+}
+
+/* Grid Management Controls */
+.grid-controls {
+  background-color: var(--surface-color);
+  padding: var(--spacing-lg);
+  border-radius: var(--border-radius-lg);
+  margin-bottom: var(--spacing-lg);
+  box-shadow: var(--shadow-sm);
+  text-align: center;
+  border-left: 4px solid var(--success-color);
+}
+
+.grid-controls h3 {
+  margin-bottom: var(--spacing-md);
+  color: var(--text-primary);
+  font-size: var(--font-size-lg);
+}
+
+/* Grid actions container */
+.grid-actions {
+  display: flex;
+  justify-content: center;
+  gap: var(--spacing-md);
+  margin-bottom: var(--spacing-md);
+  flex-wrap: wrap;
+}
+
+/* Grid status display */
+.grid-status {
+  font-size: var(--font-size-base);
+  color: var(--text-secondary);
+  font-weight: 500;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.columns-used {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+#columns-used-count {
+  color: var(--primary-color);
+  font-weight: bold;
+}
+
+#columns-remaining-count {
+  color: var(--success-color);
+  font-weight: bold;
+}
+
+.columns-remaining {
+  color: var(--success-color);
+}
+
+/* Status animations */
+.value-changing {
+  animation: valueChange 0.3s ease;
+}
+
+@keyframes valueChange {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.1); }
+  100% { transform: scale(1); }
+}
+
+/* Status highlight states */
+.highlight-grid-full {
+  animation: highlightFull 1s ease;
+}
+
+.highlight-grid-empty {
+  animation: highlightEmpty 1s ease;
+}
+
+.highlight-high-utilization {
+  animation: highlightWarning 1s ease;
+}
+
+@keyframes highlightFull {
+  0%, 100% { background-color: var(--surface-color); }
+  50% { background-color: #ffe6e6; }
+}
+
+@keyframes highlightEmpty {
+  0%, 100% { background-color: var(--surface-color); }
+  50% { background-color: #e6f7ff; }
+}
+
+@keyframes highlightWarning {
+  0%, 100% { background-color: var(--surface-color); }
+  50% { background-color: #fff7e6; }
+}
+
+/* Status messages */
+.status-message {
+  margin-top: var(--spacing-sm);
+  padding: var(--spacing-sm) var(--spacing-md);
+  border-radius: var(--border-radius);
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+}
+
+.status-message.status-info {
+  background-color: #e6f7ff;
+  color: var(--primary-color);
+  border: 1px solid #b3e5ff;
+}
+
+.status-message.status-warning {
+  background-color: #fff7e6;
+  color: #d48806;
+  border: 1px solid #ffd666;
+}
+
+.status-message.status-success {
+  background-color: #f6ffed;
+  color: var(--success-color);
+  border: 1px solid #b7eb8f;
+}
+
+.status-message.status-error {
+  background-color: #fff2f0;
+  color: var(--danger-color);
+  border: 1px solid #ffb3b3;
+}
+
+/* Utilization indicators */
+.utilization-empty {
+  color: var(--text-muted);
+}
+
+.utilization-low {
+  color: var(--success-color);
+}
+
+.utilization-medium {
+  color: #fa8c16;
+}
+
+.utilization-high {
+  color: var(--danger-color);
+}
+
+/* Responsive adjustments for controls */
+@media screen and (max-width: 768px) {
+  .controls,
+  .grid-controls {
+    padding: var(--spacing-md);
+    margin-bottom: var(--spacing-md);
+  }
+  
+  .size-buttons,
+  .grid-actions {
+    gap: var(--spacing-sm);
+  }
+  
+  .grid-status {
+    flex-direction: column;
+    gap: var(--spacing-xs);
+  }
+}

@@ -1,0 +1,187 @@
+/* Screen Size Preview Mode Styles */
+
+/* Grid layout adjustments for different screen size previews */
+
+/* Tablet layout: 2 columns for tablet preview */
+.preview.tablet .container {
+  --grid-columns: 2;
+}
+
+.preview.tablet .item {
+  grid-column: span 1 !important;
+}
+
+/* Mobile layout: 1 column for mobile preview */
+.preview.mobile .container {
+  --grid-columns: 1;
+}
+
+.preview.mobile .item {
+  grid-column: span 1 !important;
+}
+
+/* Small desktop adjustments */
+.preview.small-desktop .container {
+  max-width: 1200px;
+}
+
+/* Desktop maintains full grid */
+.preview.desktop .container {
+  --grid-columns: 12;
+}
+
+/* Real responsive fallbacks for actual device screen sizes */
+/* These kick in when the actual viewport matches these sizes */
+
+/* Tablet breakpoint */
+@media screen and (max-width: 1000px) and (min-width: 481px) {
+  .container {
+    --grid-columns: 2;
+  }
+  
+  .item {
+    grid-column: span 1 !important;
+  }
+  
+  /* Override preview modes on actual tablet devices */
+  .preview.desktop .container,
+  .preview.small-desktop .container {
+    --grid-columns: 2;
+  }
+  
+  .preview.desktop .item,
+  .preview.small-desktop .item {
+    grid-column: span 1 !important;
+  }
+}
+
+/* Mobile breakpoint */
+@media screen and (max-width: 480px) {
+  .container {
+    --grid-columns: 1;
+  }
+  
+  .item {
+    grid-column: span 1 !important;
+  }
+  
+  /* Override all preview modes on actual mobile devices */
+  .preview.desktop .container,
+  .preview.small-desktop .container,
+  .preview.tablet .container {
+    --grid-columns: 1;
+  }
+  
+  .preview.desktop .item,
+  .preview.small-desktop .item,
+  .preview.tablet .item {
+    grid-column: span 1 !important;
+  }
+}
+
+/* Screen size specific item adjustments */
+
+/* Tablet preview adjustments */
+.preview.tablet .item {
+  min-height: 300px;
+  font-size: var(--font-size-lg);
+}
+
+/* Mobile preview adjustments */
+.preview.mobile .item {
+  min-height: 200px;
+  font-size: var(--font-size-md);
+}
+
+/* Screen size transition effects */
+.preview.transitioning .container {
+  transition: all var(--transition-base);
+}
+
+.preview.transitioning .item {
+  transition: all var(--transition-base);
+}
+
+
+
+/* Grid behavior in each screen size mode */
+
+/* Desktop mode - full 12 column grid */
+.preview.desktop .container {
+  grid-template-columns: repeat(12, 1fr);
+}
+
+/* Small desktop mode - still 12 columns but constrained width */
+.preview.small-desktop .container {
+  grid-template-columns: repeat(12, 1fr);
+  max-width: 1200px;
+}
+
+/* Tablet mode - force 2 columns regardless of item colspan */
+.preview.tablet .container {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.preview.tablet .item {
+  /* Override any colspan to fit 2-column layout */
+  grid-column: span 1 !important;
+}
+
+/* Mobile mode - single column stack */
+.preview.mobile .container {
+  grid-template-columns: 1fr;
+}
+
+.preview.mobile .item {
+  /* All items take full width in mobile */
+  grid-column: 1 !important;
+}
+
+/* Smooth transitions between screen sizes */
+.preview {
+  transition: max-width var(--transition-base), border-color var(--transition-base);
+}
+
+.preview .container {
+  transition: grid-template-columns var(--transition-base);
+}
+
+/* Empty message adjustments for different screen sizes */
+.preview.tablet .empty-grid-message,
+.preview.mobile .empty-grid-message {
+  min-height: 150px;
+  font-size: var(--font-size-sm);
+}
+
+/* Screen size specific grid gaps */
+.preview.mobile .container {
+  gap: 2px;
+  padding: var(--spacing-md);
+}
+
+.preview.tablet .container {
+  gap: var(--spacing-xs);
+  padding: var(--spacing-md);
+}
+
+/* Accessibility improvements for screen size changes */
+.preview[aria-label*="Desktop"] .container {
+  --grid-columns: 12;
+}
+
+.preview[aria-label*="Tablet"] .container {
+  --grid-columns: 2;
+}
+
+.preview[aria-label*="Mobile"] .container {
+  --grid-columns: 1;
+}
+
+/* Reduced motion support for screen size transitions */
+@media (prefers-reduced-motion: reduce) {
+  .preview,
+  .preview .container,
+  .preview .item {
+    transition: none;
+  }
+}

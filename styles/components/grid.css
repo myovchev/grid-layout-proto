@@ -1,0 +1,614 @@
+/* Grid Component Styles */
+
+/* Grid container */
+.container {
+  --grid-columns: 12;
+  display: grid;
+  grid-template-columns: repeat(var(--grid-columns), 1fr);
+  grid-template-rows: repeat(1, 1fr);
+  gap: var(--grid-gap);
+  margin: 0 auto;
+  background-color: var(--grid-background);
+  border-radius: var(--border-radius-lg);
+  overflow: visible; /* Allow resize handles to extend outside */
+}
+
+/* Grid items */
+.item {
+  background-color: var(--primary-color);
+  border: 1px solid var(--primary-hover);
+  border-radius: var(--border-radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--font-size-xl);
+  font-weight: bold;
+  color: var(--surface-color);
+  text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.3);
+  min-height: 300px; /* Increased for better visual presence */
+  transition: all var(--transition-base);
+  cursor: pointer;
+  position: relative;
+  /* Use CSS variable for column span */
+  grid-column: span var(--span, 1);
+}
+
+/* Grid item content */
+.item-content {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Grid item remove button */
+.item-remove-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 24px !important;
+  height: 24px !important;
+  min-width: 24px !important;
+  min-height: 24px !important;
+  max-width: 24px !important;
+  max-height: 24px !important;
+  padding: 0 !important;
+  border: none;
+  border-radius: 50%;
+  background-color: rgba(255, 255, 255, 0.2);
+  color: white;
+  font-size: 16px;
+  font-weight: bold;
+  cursor: pointer;
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  transition: all var(--transition-base);
+  opacity: 0;
+  transform: scale(0.8);
+  /* Override global button styles */
+  gap: 0 !important;
+  z-index: 4; /* Higher than resize handle */
+}
+
+.item:hover .item-remove-btn {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.item-remove-btn:hover {
+  background-color: rgba(255, 255, 255, 0.3);
+  transform: scale(1.1);
+  z-index: 5; /* Even higher when hovered */
+}
+
+.item-remove-btn:focus {
+  opacity: 1;
+  outline: 2px solid white;
+  outline-offset: 2px;
+  z-index: 5; /* Even higher when focused */
+}
+
+/* Grid item hover effects */
+.item:hover {
+  background-color: var(--primary-hover);
+  transform: scale(1.05);
+  box-shadow: var(--shadow-md);
+  z-index: 1;
+}
+
+/* Grid item focus styles */
+.item:focus {
+  outline: 3px solid var(--primary-color);
+  outline-offset: 2px;
+  z-index: 2;
+}
+
+/* Alternate grid item colors */
+.item:nth-child(even) {
+  background-color: var(--secondary-color);
+  border-color: var(--secondary-hover);
+}
+
+.item:nth-child(even):hover {
+  background-color: var(--secondary-hover);
+}
+
+/* Grid item states */
+.item.highlighted {
+  box-shadow: 0 0 0 3px var(--success-color);
+  z-index: 3;
+}
+
+.item.selected {
+  box-shadow: 0 0 0 3px var(--primary-color);
+  transform: scale(1.02);
+  z-index: 3;
+}
+
+/* Empty grid message */
+.empty-grid-message {
+  grid-column: 1 / -1;
+  background-color: var(--surface-color);
+  border: 2px dashed var(--border-light);
+  border-radius: var(--border-radius-lg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--font-size-md);
+  color: var(--text-muted);
+  font-style: italic;
+  min-height: 200px;
+  text-align: center;
+  transition: all var(--transition-base);
+}
+
+.empty-grid-message:hover {
+  background-color: var(--background-color);
+  border-color: var(--border-dashed);
+}
+
+/* Grid item animations */
+.item.adding {
+  animation: itemAdd 0.5s ease;
+}
+
+.item.removing {
+  animation: itemRemove 0.3s ease;
+}
+
+@keyframes itemAdd {
+  0% {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes itemRemove {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+
+/* Grid item feedback effects */
+.item.pulse {
+  animation: pulse 0.4s ease;
+}
+
+.item.bounce {
+  animation: bounce 0.6s ease;
+}
+
+.item.shake {
+  animation: shake 0.6s ease;
+}
+
+@keyframes pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.1); }
+}
+
+@keyframes bounce {
+  0%, 20%, 50%, 80%, 100% { transform: translateY(0); }
+  40% { transform: translateY(-10px); }
+  60% { transform: translateY(-5px); }
+}
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  10%, 30%, 50%, 70%, 90% { transform: translateX(-5px); }
+  20%, 40%, 60%, 80% { transform: translateX(5px); }
+}
+
+/* Grid accessibility improvements */
+.item[role="gridcell"] {
+  position: relative;
+}
+
+.item[aria-selected="true"] {
+  box-shadow: 0 0 0 3px var(--primary-color);
+}
+
+/* Resize handle styles */
+.item-resize-handle {
+  position: absolute;
+  top: 50%; /* Center vertically */
+  right: 0; /* Position exactly at the right edge */
+  width: 8px; /* Slightly wider for easier interaction */
+  height: 20px; /* Fixed small height instead of 100% */
+  min-width: 8px !important; /* Override global button min-width */
+  max-width: 8px !important; /* Ensure it stays small */
+  transform: translateY(-50%); /* Center it properly */
+  cursor: col-resize;
+  background: transparent;
+  border: none;
+  padding: 0;
+  opacity: 0;
+  transition: all var(--transition-base);
+  z-index: 3; /* Lower than remove button */
+}
+
+.item-resize-handle::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 3px; /* Narrower visual indicator */
+  height: 30px; /* Slightly shorter */
+  background-color: rgba(255, 255, 255, 0.9);
+  border-radius: 2px;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+
+.item-resize-handle::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 1px;
+  height: 15px;
+  background-color: var(--primary-color);
+  border-radius: 1px;
+  transform: translate(-50%, -50%);
+}
+
+/* Show resize handle when hovering the item */
+.item:hover .item-resize-handle {
+  opacity: 1;
+}
+
+.item-resize-handle:hover {
+  opacity: 1 !important;
+}
+
+.item-resize-handle:hover::before {
+  background-color: rgba(255, 255, 255, 1);
+  width: 4px;
+  height: 35px;
+}
+
+.item-resize-handle:hover::after {
+  width: 2px;
+  height: 18px;
+}
+
+.item-resize-handle:focus {
+  opacity: 1;
+  outline: 2px solid white;
+  outline-offset: 1px;
+}
+
+/* Resizing state styles */
+.item.resizing {
+  z-index: 10;
+  opacity: 0.2;
+}
+
+.item.resizing .item-remove-btn {
+  display: none; /* Completely hide remove button during resize */
+}
+
+/* Make all items transparent during any resize operation */
+.container.resizing-active .item {
+  opacity: 0.2 !important;
+}
+
+/* Keep the currently resizing item at normal z-index among the transparent items */
+.container.resizing-active .item.resizing {
+  z-index: 10;
+}
+
+/* Resize preview ghost */
+.resize-ghost {
+  position: absolute;
+  top: 0; /* Align with item position */
+  left: 0; /* Back to original position */
+  background-color: rgba(var(--primary-color-rgb), 0.3);
+  border: 2px dashed var(--primary-color);
+  border-radius: var(--border-radius-md);
+  pointer-events: none;
+  z-index: 5;
+  min-height: 300px; /* Match item min-height */
+  transition: all 0.1s ease-out;
+}
+
+/* Column indicators during resize */
+.grid-overlay {
+  position: absolute;
+  top: 0; /* Align with item position */
+  left: 0; /* Back to original position */
+  right: 0; /* Back to original position */
+  bottom: 0;
+  pointer-events: none;
+  z-index: 3;
+  display: none;
+}
+
+.grid-overlay.active {
+  display: block;
+}
+
+.grid-overlay .column-indicator {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background-color: rgba(var(--primary-color-rgb), 0.6);
+  border-radius: 1px;
+}
+
+/* Resize controls styles */
+.item-resize-controls {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 4;
+}
+
+.item-resize-toggle-btn {
+  width: 24px !important;
+  height: 24px !important;
+  min-width: 24px !important;
+  min-height: 24px !important;
+  max-width: 24px !important;
+  max-height: 24px !important;
+  padding: 0 !important;
+  border: none;
+  border-radius: 50%;
+  background-color: rgba(255, 255, 255, 0.2);
+  color: white;
+  font-size: 14px;
+  font-weight: bold;
+  cursor: pointer;
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  transition: all var(--transition-base);
+  opacity: 0;
+  transform: scale(0.8);
+  gap: 0 !important;
+}
+
+.item:hover .item-resize-toggle-btn {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.item-resize-toggle-btn:hover {
+  background-color: rgba(255, 255, 255, 0.3);
+  transform: scale(1.1);
+}
+
+.item-resize-toggle-btn:focus {
+  opacity: 1;
+  outline: 2px solid white;
+  outline-offset: 2px;
+}
+
+.resize-controls-panel {
+  position: absolute;
+  top: 30px;
+  left: 0;
+  background: var(--surface-color);
+  border: none;
+  border-radius: 12px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
+  min-width: 160px;
+  z-index: 100;
+  font-size: 14px;
+  overflow: hidden;
+}
+
+.resize-controls-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 20px 12px 20px;
+  background: var(--background-color);
+  border-bottom: 1px solid var(--border-light);
+}
+
+.resize-label {
+  font-weight: 600;
+  color: var(--text-primary);
+  font-size: 16px;
+  margin: 0;
+}
+
+.resize-close-btn {
+  width: 24px !important;
+  height: 24px !important;
+  min-width: 24px !important;
+  max-width: 24px !important;
+  min-height: 24px !important;
+  max-height: 24px !important;
+  border: none !important;
+  background: none !important;
+  cursor: pointer;
+  font-size: 18px;
+  color: var(--text-muted);
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  transition: all 0.2s ease;
+  padding: 0 !important;
+  gap: 0 !important;
+}
+
+.resize-close-btn:hover {
+  color: var(--text-primary);
+  background-color: var(--border-light) !important;
+}
+
+.resize-controls-body {
+  padding: 20px;
+}
+
+.resize-input-group {
+  margin: 0;
+}
+
+.resize-input-controls {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  justify-content: center;
+}
+
+.resize-value-display {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--text-primary);
+  min-width: 20px;
+  text-align: center;
+}
+
+.resize-btn {
+  width: 36px !important;
+  height: 36px !important;
+  min-width: 36px !important;
+  max-width: 36px !important;
+  min-height: 36px !important;
+  max-height: 36px !important;
+  border: 2px solid var(--border-color) !important;
+  border-radius: 50% !important;
+  background: var(--surface-color) !important;
+  cursor: pointer;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  transition: all 0.2s ease !important;
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  padding: 0 !important;
+  gap: 0 !important;
+}
+
+.resize-btn:hover {
+  background: var(--primary-color) !important;
+  border-color: var(--primary-color) !important;
+  color: var(--surface-color) !important;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(var(--primary-color-rgb), 0.3);
+}
+
+.resize-btn:active {
+  transform: translateY(0);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+
+.resize-decrease:hover {
+  background: var(--danger-color) !important;
+  border-color: var(--danger-color) !important;
+  color: var(--surface-color) !important;
+  box-shadow: 0 4px 12px rgba(255, 107, 107, 0.3);
+}
+
+.resize-increase:hover {
+  background: var(--success-color) !important;
+  border-color: var(--success-color) !important;
+  color: var(--surface-color) !important;
+  box-shadow: 0 4px 12px rgba(81, 207, 102, 0.3);
+}
+
+/* Grid responsive adjustments */
+@media screen and (max-width: 768px) {
+  .container {
+    gap: 2px;
+  }
+  
+  .item {
+    min-height: 250px; /* Slightly reduced for tablets */
+    font-size: var(--font-size-lg);
+  }
+  
+  /* Resize modal responsive adjustments */
+  .resize-controls-panel {
+    min-width: 140px;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  
+  .resize-controls-header {
+    padding: 12px 16px 8px 16px;
+  }
+  
+  .resize-label {
+    font-size: 14px;
+  }
+  
+  .resize-controls-body {
+    padding: 16px;
+  }
+  
+  .resize-btn {
+    width: 32px !important;
+    height: 32px !important;
+    min-width: 32px !important;
+    max-width: 32px !important;
+    min-height: 32px !important;
+    max-height: 32px !important;
+    font-size: 14px;
+  }
+  
+  .resize-value-display {
+    font-size: 16px;
+  }
+}
+
+@media screen and (max-width: 480px) {
+  .container {
+    gap: 1px;
+  }
+  
+  .item {
+    min-height: 200px; /* Further reduced for mobile */
+    font-size: var(--font-size-md);
+  }
+}
+
+/* High contrast mode support */
+@media (prefers-contrast: high) {
+  .item {
+    border-width: 2px;
+    border-style: solid;
+  }
+  
+  .empty-grid-message {
+    border-width: 3px;
+  }
+}
+
+/* Reduced motion support */
+@media (prefers-reduced-motion: reduce) {
+  .item {
+    transition: none;
+  }
+  
+  .item:hover {
+    transform: none;
+  }
+  
+  .item.adding,
+  .item.removing,
+  .item.pulse,
+  .item.bounce,
+  .item.shake {
+    animation: none;
+  }
+}

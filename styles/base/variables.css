@@ -1,0 +1,69 @@
+/* CSS Custom Properties (Variables) */
+:root {
+  /* Colors */
+  --primary-color: #4a90e2;
+  --primary-hover: #357abd;
+  --success-color: #51cf66;
+  --success-hover: #47b356;
+  --danger-color: #ff6b6b;
+  --danger-hover: #ff5252;
+  --secondary-color: #7b68ee;
+  --secondary-hover: #6a5acd;
+  
+  /* RGB Color Values (for rgba usage) */
+  --primary-color-rgb: 74, 144, 226;
+  --secondary-color-rgb: 123, 104, 238;
+  
+  /* Neutral Colors */
+  --background-color: #f5f5f5;
+  --surface-color: #ffffff;
+  --text-primary: #333333;
+  --text-secondary: #666666;
+  --text-muted: #6c757d;
+  --border-color: #cccccc;
+  --border-light: #dee2e6;
+  --border-dashed: #adb5bd;
+  
+  /* Grid */
+  --grid-columns: 12;
+  --grid-gap: 3px;
+  --grid-background: #dddddd;
+  
+  /* Spacing */
+  --spacing-xs: 4px;
+  --spacing-sm: 8px;
+  --spacing-md: 15px;
+  --spacing-lg: 20px;
+  --spacing-xl: 30px;
+  
+  /* Typography */
+  --font-family: Arial, sans-serif;
+  --font-size-sm: 12px;
+  --font-size-base: 14px;
+  --font-size-md: 16px;
+  --font-size-lg: 18px;
+  --font-size-xl: 24px;
+  
+  /* Border Radius */
+  --border-radius-sm: 3px;
+  --border-radius: 5px;
+  --border-radius-md: 6px;
+  --border-radius-lg: 8px;
+  
+  /* Shadows */
+  --shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.1);
+  --shadow-md: 0 4px 8px rgba(0, 0, 0, 0.2);
+  --shadow-button: 0 4px 8px rgba(74, 144, 226, 0.3);
+  --shadow-success: 0 4px 8px rgba(81, 207, 102, 0.3);
+  --shadow-danger: 0 4px 8px rgba(255, 107, 107, 0.3);
+  
+  /* Transitions */
+  --transition-fast: 0.2s ease;
+  --transition-base: 0.3s ease;
+  --transition-slow: 0.5s ease;
+  
+  /* Z-index */
+  --z-tooltip: 1000;
+  --z-modal: 1001;
+  --z-overlay: 1002;
+}

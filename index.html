@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CSS Grid Prototype</title>
+  <link rel="stylesheet" href="styles/main.css">
+</head>
+
+<body>
+  <div class="controls">
+    <h3>Screen Size Preview</h3>
+    <div class="size-buttons">
+      <button class="size-btn active" data-size="desktop">Desktop</button>
+      <button class="size-btn" data-size="small-desktop">Small Desktop (1200px)</button>
+      <button class="size-btn" data-size="tablet">Tablet (1000px)</button>
+      <button class="size-btn" data-size="mobile">Mobile (480px)</button>
+    </div>
+    <div class="current-size">Current: <span id="current-size-label">Desktop</span></div>
+  </div>
+
+  <div class="grid-controls">
+    <h3>Grid Management</h3>
+    <div class="grid-actions">
+      <button class="grid-btn add-cell-btn" data-original-text="" id="add-cell-btn" aria-label="Add new grid cell">
+        <span class="btn-icon">+</span>
+        Add Cell
+      </button>
+      <button class="grid-btn clear-all-btn" id="clear-all-btn" aria-label="Clear all grid cells">
+        <span class="btn-icon">×</span>
+        Clear All
+      </button>
+    </div>
+    <div class="grid-status">
+      <span class="columns-used">
+        <span id="columns-used-count">0</span>/12 columns used
+      </span>
+      <span class="columns-remaining">
+        (<span id="columns-remaining-count">12</span> remaining)
+      </span>
+    </div>
+  </div>
+
+  <div class="preview" id="preview">
+    <div class="container" id="grid-container">
+      <!-- Dynamic grid items will be inserted here by DOMManager -->
+    </div>
+  </div>
+  
+  <!-- Load main application -->
+  <script type="module" src="src/app.js"></script>
+</body>
+
+</html>

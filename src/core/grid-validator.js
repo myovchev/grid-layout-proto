@@ -1,0 +1,293 @@
+/**
+ * Grid Validation Module
+ *
+ * Handles validation logic for grid operations and layout constraints
+ * @module GridValidator
+ */
+
+import { CONSTANTS } from "../config/constants.js";
+
+/**
+ * Grid Validation and Layout Logic Class
+ */
+export class GridValidator {
+  constructor(gridState) {
+    this.gridState = gridState;
+  }
+
+  /**
+   * Validate adding a new item with given colspan
+   * @param {number} colspan - Number of columns for the new item
+   * @param {string} screenSize - Current screen size
+   * @returns {Object} Validation result with success flag and message
+   */
+  validateAddition(colspan, screenSize = "desktop") {
+    const result = {
+      valid: false,
+      message: "",
+      suggestion: null,
+    };
+
+    // Check basic colspan constraints
+    if (colspan < CONSTANTS.MIN_COLSPAN) {
+      result.message = `Colspan must be at least ${CONSTANTS.MIN_COLSPAN}`;
+      return result;
+    }
+
+    if (colspan > CONSTANTS.MAX_COLUMNS) {
+      result.message = `Colspan cannot exceed ${CONSTANTS.MAX_COLUMNS}`;
+      return result;
+    }
+
+    // Check if there's enough space
+    if (colspan > this.gridState.remainingColumns) {
+      result.message = `Not enough space. Need ${colspan} columns, only ${this.gridState.remainingColumns} available.`;
+
+      // Suggest optimal colspan
+      if (this.gridState.remainingColumns > 0) {
+        result.suggestion = `Try ${this.gridState.remainingColumns} columns instead.`;
+      }
+      return result;
+    }
+
+    // Check screen size specific constraints (if needed)
+    const screenSpecificValidation = this.validateScreenSizeConstraints(
+      colspan,
+      screenSize
+    );
+    if (!screenSpecificValidation.valid) {
+      return screenSpecificValidation;
+    }
+
+    result.valid = true;
+    result.message = "Item can be added successfully";
+    return result;
+  }
+
+  /**
+   * Validate resizing an existing item
+   * @param {string} itemId - ID of the item to resize
+   * @param {number} newColspan - New colspan value
+   * @param {string} screenSize - Current screen size
+   * @returns {Object} Validation result with success flag and message
+   */
+  validateResize(itemId, newColspan, screenSize = "desktop") {
+    const result = {
+      valid: false,
+      message: "",
+      suggestion: null,
+    };
+
+    const item = this.gridState.getItem(itemId);
+    if (!item) {
+      result.message = "Item not found";
+      return result;
+    }
+
+    // Check basic colspan constraints
+    if (newColspan < CONSTANTS.MIN_COLSPAN) {
+      result.message = `Colspan must be at least ${CONSTANTS.MIN_COLSPAN}`;
+      return result;
+    }
+
+    if (newColspan > CONSTANTS.MAX_COLUMNS) {
+      result.message = `Colspan cannot exceed ${CONSTANTS.MAX_COLUMNS}`;
+      return result;
+    }
+
+    // Calculate column difference
+    const currentColspan = item.colspan;
+    const columnDifference = newColspan - currentColspan;
+
+    // If expanding, check if there's enough space
+    if (
+      columnDifference > 0 &&
+      columnDifference > this.gridState.remainingColumns
+    ) {
+      const excess = columnDifference - this.gridState.remainingColumns;
+      result.message = `Cannot resize: would exceed maximum columns by ${excess}`;
+
+      // Suggest maximum possible colspan
+      const maxPossible = currentColspan + this.gridState.remainingColumns;
+      if (maxPossible > currentColspan) {
+        result.suggestion = `Maximum possible size: ${maxPossible} columns`;
+      }
+      return result;
+    }
+
+    result.valid = true;
+    result.message = "Item can be resized successfully";
+    return result;
+  }
+
+  /**
+   * Validate screen size change
+   * @param {string} newScreenSize - New screen size to validate
+   * @returns {Object} Validation result with success flag and message
+   */
+  validateScreenSizeChange(newScreenSize) {
+    const result = {
+      valid: false,
+      message: "",
+      warnings: [],
+    };
+
+    // Check if screen size is supported
+    const supportedSizes = ["desktop", "small-desktop", "tablet", "mobile"];
+    if (!supportedSizes.includes(newScreenSize)) {
+      result.message = `Unsupported screen size: ${newScreenSize}`;
+      return result;
+    }
+
+    // Check if current grid layout will work with new screen size
+    const layoutValidation = this.validateLayoutForScreenSize(newScreenSize);
+    if (!layoutValidation.valid) {
+      result.warnings = layoutValidation.warnings;
+    }
+
+    result.valid = true;
+    result.message = "Screen size change is valid";
+    return result;
+  }
+
+  /**
+   * Validate screen size specific constraints
+   * @param {number} colspan - Number of columns
+   * @param {string} screenSize - Screen size to validate for
+   * @returns {Object} Validation result
+   */
+  validateScreenSizeConstraints(colspan, screenSize) {
+    const result = {
+      valid: true,
+      message: "",
+    };
+
+    // Add any screen-size specific validation logic here
+    // For example, mobile might have different optimal colspan ranges
+
+    switch (screenSize) {
+      case "mobile":
+        // On mobile, very large colspans might not be ideal
+        if (colspan > 6) {
+          result.message = "Large columns may not display well on mobile";
+          // Still valid, just a warning
+        }
+        break;
+      case "tablet":
+        // Tablet-specific validation if needed
+        break;
+      default:
+        // Desktop and small-desktop validation
+        break;
+    }
+
+    return result;
+  }
+
+  /**
+   * Validate current layout for a specific screen size
+   * @param {string} screenSize - Screen size to validate layout for
+   * @returns {Object} Validation result with warnings
+   */
+  validateLayoutForScreenSize(screenSize) {
+    const result = {
+      valid: true,
+      warnings: [],
+    };
+
+    // Check if any items might have display issues on the new screen size
+    this.gridState.items.forEach((item) => {
+      if (screenSize === "mobile" && item.colspan > 6) {
+        result.warnings.push(
+          `Item with ${item.colspan} columns may be too wide for mobile`
+        );
+      }
+    });
+
+    return result;
+  }
+
+  /**
+   * Validate entire grid state
+   * @returns {Object} Comprehensive validation result
+   */
+  validateEntireGrid() {
+    const result = {
+      valid: true,
+      errors: [],
+      warnings: [],
+      summary: {},
+    };
+
+    try {
+      // Check basic grid constraints
+      this.gridState.validateGridConstraints();
+
+      // Check individual items
+      this.gridState.items.forEach((item, index) => {
+        if (!item.id || typeof item.id !== "string") {
+          result.errors.push(`Item at index ${index} has invalid ID`);
+          result.valid = false;
+        }
+
+        if (
+          item.colspan < CONSTANTS.MIN_COLSPAN ||
+          item.colspan > CONSTANTS.MAX_COLUMNS
+        ) {
+          result.errors.push(
+            `Item ${item.id} has invalid colspan: ${item.colspan}`
+          );
+          result.valid = false;
+        }
+      });
+
+      // Add summary information
+      result.summary = {
+        totalItems: this.gridState.totalItems,
+        usedColumns: this.gridState.usedColumns,
+        remainingColumns: this.gridState.remainingColumns,
+        utilizationPercentage: Math.round(
+          (this.gridState.usedColumns / this.gridState.maxColumns) * 100
+        ),
+      };
+    } catch (error) {
+      result.valid = false;
+      result.errors.push(error.message);
+    }
+
+    return result;
+  }
+
+  /**
+   * Get optimal colspan suggestion based on remaining space
+   * @returns {number} Suggested colspan value
+   */
+  getOptimalColspanSuggestion() {
+    const remaining = this.gridState.remainingColumns;
+
+    if (remaining === 0) return 0;
+    if (remaining >= 12) return 3; // Suggest quarter-width for empty grid
+    if (remaining >= 6) return 3; // Suggest quarter-width
+    if (remaining >= 4) return 4; // Suggest third-width
+    if (remaining >= 3) return 3; // Suggest quarter-width
+    if (remaining >= 2) return 2; // Suggest half of remaining (or 2)
+    return 1; // Use whatever is left
+  }
+
+  /**
+   * Get the colspan to use when adding a new cell
+   * Uses the configured optimal colspan OR the minimum that's possible to insert
+   * @returns {number} Colspan value to use for new cell
+   */
+  getAddCellColspan() {
+    const remaining = this.gridState.remainingColumns;
+
+    if (remaining === 0) return 0;
+
+    // Get the optimal suggestion first
+    const optimal = this.getOptimalColspanSuggestion();
+
+    // Use the optimal size if it fits, otherwise use what's available
+    return Math.min(optimal, remaining);
+  }
+}

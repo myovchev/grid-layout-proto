@@ -1,0 +1,211 @@
+/* Button Component Styles */
+
+/* Base button styles */
+.btn, button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-sm);
+  padding: 12px 20px;
+  border: 2px solid transparent;
+  border-radius: var(--border-radius-md);
+  font-size: var(--font-size-base);
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition: all var(--transition-base);
+  min-width: 120px;
+  background: none;
+}
+
+/* Button icons */
+.btn-icon {
+  font-size: var(--font-size-lg);
+  font-weight: bold;
+  line-height: 1;
+}
+
+/* Size buttons */
+.size-btn {
+  padding: 10px 15px;
+  border: 2px solid var(--primary-color);
+  background-color: var(--surface-color);
+  color: var(--primary-color);
+  border-radius: var(--border-radius);
+  cursor: pointer;
+  font-size: var(--font-size-base);
+  /* Explicitly override any inherited transitions with important */
+  transition: none !important;
+  min-width: auto;
+}
+
+/* Only add hover transitions for non-active buttons */
+.size-btn:not(.active) {
+  transition: background-color var(--transition-fast) !important;
+}
+
+.size-btn:hover:not(.active) {
+  background-color: var(--background-color);
+}
+
+.size-btn.active {
+  background-color: var(--primary-color);
+  color: var(--surface-color);
+  /* Ensure no transition when becoming or leaving active state */
+  transition: none !important;
+}
+
+.size-btn.active:hover {
+  background-color: var(--primary-color);
+}
+
+/* Grid buttons */
+.grid-btn {
+  padding: 12px 20px;
+  border: 2px solid transparent;
+  border-radius: var(--border-radius-md);
+  cursor: pointer;
+  font-size: var(--font-size-base);
+  font-weight: 600;
+  transition: all var(--transition-base);
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+  min-width: 120px;
+  justify-content: center;
+}
+
+/* Add Cell Button */
+.add-cell-btn {
+  background-color: var(--success-color);
+  color: var(--surface-color);
+  border-color: var(--success-color);
+}
+
+.add-cell-btn:hover:not(:disabled) {
+  background-color: var(--success-hover);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-success);
+}
+
+.add-cell-btn:active {
+  transform: translateY(0);
+}
+
+/* Clear All Button */
+.clear-all-btn {
+  background-color: var(--danger-color);
+  color: var(--surface-color);
+  border-color: var(--danger-color);
+}
+
+.clear-all-btn:hover:not(:disabled) {
+  background-color: var(--danger-hover);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-danger);
+}
+
+.clear-all-btn:active {
+  transform: translateY(0);
+}
+
+/* Button states */
+button:disabled,
+.btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none !important;
+  box-shadow: none !important;
+}
+
+button:focus,
+.btn:focus {
+  outline: 3px solid var(--primary-color);
+  outline-offset: 2px;
+}
+
+/* Button feedback states */
+.success-feedback {
+  background-color: var(--success-color) !important;
+  border-color: var(--success-color) !important;
+}
+
+.error-feedback {
+  background-color: var(--danger-color) !important;
+  border-color: var(--danger-color) !important;
+  color: var(--surface-color) !important;
+}
+
+.click-feedback {
+  transform: scale(0.95) !important;
+}
+
+/* Loading state */
+.loading {
+  position: relative;
+  color: transparent !important;
+}
+
+.loading .spinner {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+/* Button groups */
+.btn-group {
+  display: flex;
+  gap: var(--spacing-md);
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+/* Help button */
+.help-button {
+  position: fixed;
+  bottom: var(--spacing-lg);
+  right: var(--spacing-lg);
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  min-height: 40px;
+  max-width: 40px;
+  max-height: 40px;
+  border-radius: 50%;
+  background: var(--primary-color);
+  color: var(--surface-color);
+  border: none;
+  font-size: var(--font-size-lg);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  z-index: var(--z-tooltip);
+  box-shadow: var(--shadow-md);
+  transition: all var(--transition-base);
+}
+
+.help-button:hover {
+  background: var(--primary-hover);
+  transform: scale(1.1);
+}
+
+/* Close button for modals */
+.close-help-btn {
+  background: var(--primary-color);
+  color: var(--surface-color);
+  border: none;
+  padding: 10px 20px;
+  border-radius: var(--border-radius);
+  cursor: pointer;
+  transition: all var(--transition-base);
+}
+
+.close-help-btn:hover {
+  background: var(--primary-hover);
+}

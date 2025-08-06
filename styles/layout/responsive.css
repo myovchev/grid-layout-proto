@@ -1,0 +1,230 @@
+/* Responsive Layout Styles */
+
+/* Base responsive breakpoints */
+@media screen and (max-width: 1200px) {
+  body {
+    padding: var(--spacing-md);
+  }
+  
+  .controls,
+  .grid-controls {
+    padding: var(--spacing-md);
+  }
+}
+
+@media screen and (max-width: 768px) {
+  body {
+    padding: var(--spacing-sm);
+  }
+  
+  .controls,
+  .grid-controls {
+    padding: var(--spacing-sm);
+    margin-bottom: var(--spacing-md);
+  }
+  
+  .controls h3,
+  .grid-controls h3 {
+    font-size: var(--font-size-md);
+  }
+  
+  .size-buttons,
+  .grid-actions {
+    gap: var(--spacing-sm);
+    flex-direction: column;
+    align-items: center;
+  }
+  
+  .size-btn,
+  .grid-btn {
+    width: 100%;
+    max-width: 200px;
+  }
+  
+  .grid-status {
+    flex-direction: column;
+    gap: var(--spacing-xs);
+  }
+}
+
+@media screen and (max-width: 480px) {
+  body {
+    padding: var(--spacing-xs);
+  }
+  
+  .controls,
+  .grid-controls {
+    margin-bottom: var(--spacing-sm);
+    border-radius: var(--border-radius);
+  }
+  
+  .size-buttons {
+    gap: var(--spacing-xs);
+  }
+  
+  .size-btn {
+    padding: var(--spacing-sm) var(--spacing-md);
+    font-size: var(--font-size-sm);
+  }
+  
+  .grid-btn {
+    padding: var(--spacing-md);
+    min-width: auto;
+  }
+  
+  .current-size {
+    font-size: var(--font-size-sm);
+  }
+}
+
+/* Container width adjustments */
+@media screen and (min-width: 1400px) {
+  .preview.desktop {
+    max-width: 1200px;
+  }
+}
+
+/* Landscape tablet adjustments */
+@media screen and (max-width: 1024px) and (orientation: landscape) {
+  .size-buttons {
+    flex-direction: row;
+    justify-content: center;
+  }
+  
+  .grid-actions {
+    flex-direction: row;
+  }
+}
+
+/* Portrait tablet adjustments */
+@media screen and (max-width: 768px) and (orientation: portrait) {
+  .preview {
+    margin: 0 calc(-1 * var(--spacing-sm));
+  }
+}
+
+/* Touch device optimizations */
+@media (pointer: coarse) {
+  .size-btn,
+  .grid-btn {
+    min-height: 44px;
+    padding: var(--spacing-md) var(--spacing-lg);
+  }
+  
+  .item {
+    min-height: 120px;
+  }
+  
+  .btn-icon {
+    font-size: 20px;
+  }
+}
+
+/* High DPI display adjustments */
+@media (min-resolution: 2dppx) {
+  .item {
+    border-width: 0.5px;
+  }
+}
+
+/* Print styles */
+@media print {
+  body {
+    background: white;
+    color: black;
+  }
+  
+  .controls,
+  .grid-controls {
+    border: 1px solid black;
+    box-shadow: none;
+  }
+  
+  .preview {
+    border: 2px solid black;
+    max-width: 100% !important;
+  }
+  
+  .container {
+    background: white;
+    border: 1px solid black;
+  }
+  
+  .item {
+    background: white !important;
+    border: 1px solid black !important;
+    color: black !important;
+    text-shadow: none !important;
+    box-shadow: none !important;
+  }
+  
+  .help-button {
+    display: none;
+  }
+}
+
+/* Reduce motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* High contrast mode */
+@media (prefers-contrast: high) {
+  .controls,
+  .grid-controls {
+    border: 2px solid currentColor;
+  }
+  
+  .size-btn,
+  .grid-btn {
+    border-width: 2px;
+  }
+}
+
+/* Dark mode support (if implementing) */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background-color: #1a1a1a;
+    --surface-color: #2d2d2d;
+    --text-primary: #ffffff;
+    --text-secondary: #cccccc;
+    --text-muted: #999999;
+    --border-color: #404040;
+    --border-light: #333333;
+    --border-dashed: #555555;
+    --grid-background: #404040;
+    
+    /* Update primary colors for better contrast in dark mode */
+    --primary-color: #5ba0f2;
+    --primary-hover: #4a90e2;
+    --secondary-color: #8b78fe;
+    --secondary-hover: #7b68ee;
+  }
+  
+  .empty-grid-message {
+    background-color: #333333;
+    color: #cccccc;
+  }
+  
+  .empty-grid-message:hover {
+    background-color: #404040;
+  }
+  
+  .size-btn:hover {
+    background-color: #404040;
+  }
+  
+  /* Dark mode resize modal adjustments */
+  .resize-controls-panel {
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+  }
+  
+  .resize-btn {
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3) !important;
+  }
+}
