@@ -483,45 +483,193 @@ export class GridState {
     if (!item) throw new Error(`Item ${id} not found`);
     newSpan = Math.max(1, Math.min(newSpan, this.maxColumns));
     const currentSpan = item.colspan;
-    const desiredStart = item.start + currentSpan - newSpan; // keep right edge fixed
-    let clampedStart;
-    if (newSpan >= currentSpan) {
-      // Expanding left: cap by available space to the left
-      const maxShiftLeft = this.getFreeSpaceLeftOf(id);
-      const minAllowed = Math.max(1, item.start - maxShiftLeft);
-      const maxAllowed = item.start;
-      clampedStart = Math.max(minAllowed, Math.min(desiredStart, maxAllowed));
-    } else {
-      // Shrinking: allow moving start to the right up to end
+
+    // If shrinking, no cascade needed; just adjust start to keep right edge fixed
+    if (newSpan <= currentSpan) {
+      const desiredStart = item.start + currentSpan - newSpan; // keep right edge fixed
       const end = item.start + currentSpan - 1;
-      const minAllowed = item.start;
-      const maxAllowed = end; // desiredStart never exceeds end
-      clampedStart = Math.max(minAllowed, Math.min(desiredStart, maxAllowed));
+      const clampedStart = Math.max(1, Math.min(desiredStart, end));
+      const finalSpan = currentSpan + (item.start - clampedStart);
+      const old = { start: item.start, colspan: item.colspan };
+      item.start = clampedStart;
+      item.colspan = finalSpan;
+      this.reorderByStart();
+      return {
+        applied: true,
+        finalStart: item.start,
+        finalSpan: item.colspan,
+        changes: [
+          { id: item.id, start: item.start, colspan: item.colspan, oldStart: old.start },
+        ],
+      };
     }
-    const finalSpan = currentSpan + (item.start - clampedStart);
-    if (!this.canPlaceAt(clampedStart, finalSpan, id)) {
-      return { applied: false, finalStart: item.start, finalSpan: item.colspan };
-    }
-    item.start = clampedStart;
-    item.colspan = finalSpan;
+
+    // Expanding: attempt full left cascade
+    const extraNeeded = newSpan - currentSpan;
+    const capacity = this._computeLeftCascadeCapacity(id);
+    const extraGranted = Math.min(extraNeeded, capacity);
+    const finalSpan = currentSpan + extraGranted;
+
+    // Simulate and apply cascade moves for left neighbors
+    const simulation = this._applyLeftCascade(id, finalSpan);
     this.reorderByStart();
-    return { applied: true, finalStart: item.start, finalSpan: item.colspan };
+    return {
+      applied: true,
+      finalStart: simulation.me.start,
+      finalSpan: finalSpan,
+      changes: simulation.changes,
+    };
   }
 
   /**
-   * Right resize: adjust colspan using right-side free space only (no cascade yet)
+   * Right resize: adjust colspan with full right-side cascade (nudging neighbors right)
    */
   resizeRight(id, newSpan) {
     const item = this.getItem(id);
     if (!item) throw new Error(`Item ${id} not found`);
     newSpan = Math.max(1, Math.min(newSpan, this.maxColumns));
-    const maxRight = this.getFreeSpaceRightOf(id) + item.colspan;
-    const finalSpan = Math.min(newSpan, maxRight);
-    if (!this.canPlaceAt(item.start, finalSpan, id)) {
-      return { applied: false, finalStart: item.start, finalSpan: item.colspan };
+    const currentSpan = item.colspan;
+
+    // Shrinking: trivial
+    if (newSpan <= currentSpan) {
+      const old = { start: item.start, colspan: item.colspan };
+      item.colspan = newSpan;
+      this.reorderByStart();
+      return {
+        applied: true,
+        finalStart: item.start,
+        finalSpan: item.colspan,
+        changes: [
+          { id: item.id, start: item.start, colspan: item.colspan, oldStart: old.start },
+        ],
+      };
     }
-    item.colspan = finalSpan;
+
+    // Expanding: compute right cascade capacity and apply
+    const extraNeeded = newSpan - currentSpan;
+    const capacity = this._computeRightCascadeCapacity(id);
+    const extraGranted = Math.min(extraNeeded, capacity);
+    const finalSpan = currentSpan + extraGranted;
+
+    const simulation = this._applyRightCascade(id, finalSpan);
     this.reorderByStart();
-    return { applied: true, finalStart: item.start, finalSpan: item.colspan };
+    return {
+      applied: true,
+      finalStart: item.start,
+      finalSpan: finalSpan,
+      changes: simulation.changes,
+    };
+  }
+
+  // ---- Cascade helpers ----
+
+  _computeRightCascadeCapacity(id) {
+    const intervals = this.getIntervals();
+    const idx = intervals.findIndex((i) => i.id === id);
+    if (idx === -1) return 0;
+    let prevEnd = intervals[idx].end; // current end
+    let capacity = 0;
+    for (let j = idx + 1; j < intervals.length; j++) {
+      const r = intervals[j];
+      const gap = Math.max(0, r.start - prevEnd - 1);
+      capacity += gap;
+      prevEnd = r.end; // after packing, neighbor sits right after prevEnd
+    }
+    // trailing gap to boundary
+    capacity += Math.max(0, this.maxColumns - prevEnd);
+    return capacity;
+  }
+
+  _applyRightCascade(id, finalSpan) {
+    // Assumes finalSpan is within capacity
+    const item = this.getItem(id);
+    const intervals = this.getIntervals();
+    const idx = intervals.findIndex((i) => i.id === id);
+    const me = { ...intervals[idx] };
+    me.end = me.start + finalSpan - 1;
+    const changes = [];
+    const originalStarts = new Map(this.items.map((it) => [it.id, it.start]));
+
+    // Apply to neighbors to the right
+    let prevEnd = me.end;
+    for (let j = idx + 1; j < intervals.length; j++) {
+      const r = intervals[j];
+      let newStart = r.start;
+      if (prevEnd >= r.start) {
+        newStart = prevEnd + 1;
+      }
+      const newEnd = newStart + r.colspan - 1;
+      // Assign to real items
+      const ref = this.getItem(r.id);
+      if (ref.start !== newStart) {
+        ref.start = newStart;
+        changes.push({ id: ref.id, start: ref.start, colspan: ref.colspan, oldStart: originalStarts.get(ref.id) });
+      }
+      prevEnd = newEnd;
+    }
+    // Assign my new span
+    if (item.colspan !== finalSpan) {
+      item.colspan = finalSpan;
+      changes.push({ id: item.id, start: item.start, colspan: item.colspan, oldStart: originalStarts.get(item.id) });
+    }
+    return { me, changes };
+  }
+
+  _computeLeftCascadeCapacity(id) {
+    const intervals = this.getIntervals();
+    const idx = intervals.findIndex((i) => i.id === id);
+    if (idx === -1) return 0;
+    let nextStart = intervals[idx].start; // current start
+    let capacity = 0;
+    for (let j = idx - 1; j >= 0; j--) {
+      const l = intervals[j];
+      const gap = Math.max(0, nextStart - l.end - 1);
+      capacity += gap;
+      nextStart = l.start; // after packing left, neighbor's end will be nextStart-1
+    }
+    // leading gap to column 1
+    capacity += Math.max(0, nextStart - 1);
+    return capacity;
+  }
+
+  _applyLeftCascade(id, finalSpan) {
+    // Assumes finalSpan is within capacity
+    const item = this.getItem(id);
+    const intervals = this.getIntervals();
+    const idx = intervals.findIndex((i) => i.id === id);
+    const meEnd = intervals[idx].end; // keep right edge fixed
+    const meStart = meEnd - finalSpan + 1;
+    const changes = [];
+    const originalStarts = new Map(this.items.map((it) => [it.id, it.start]));
+
+    // Move left neighbors leftwards if overlapping
+    let nextStart = meStart; // the start boundary that left neighbor's end must be before
+    for (let j = idx - 1; j >= 0; j--) {
+      const l = intervals[j];
+      const desiredEnd = nextStart - 1;
+      let newStart = l.start;
+      const currentEnd = l.end;
+      if (currentEnd >= nextStart) {
+        // Need to shift left so that end = desiredEnd
+        newStart = desiredEnd - l.colspan + 1;
+        if (newStart < 1) newStart = 1; // should not happen if capacity checked
+      }
+      // Also ensure not overlapping its left neighbor by cascading pack-left behavior
+      // We'll set nextStart for the next iteration as this newStart
+      const ref = this.getItem(l.id);
+      if (ref.start !== newStart) {
+        ref.start = newStart;
+        changes.push({ id: ref.id, start: ref.start, colspan: ref.colspan, oldStart: originalStarts.get(ref.id) });
+      }
+      nextStart = newStart;
+    }
+    // Assign my new start and span
+    if (item.start !== meStart || item.colspan !== finalSpan) {
+      const oldStart = originalStarts.get(item.id);
+      item.start = meStart;
+      item.colspan = finalSpan;
+      changes.push({ id: item.id, start: item.start, colspan: item.colspan, oldStart });
+    }
+    return { me: { id, start: meStart, end: meEnd }, changes };
   }
 }

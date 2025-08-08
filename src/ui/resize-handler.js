@@ -124,22 +124,21 @@ export class GridResizeHandler {
   if (this.side === "right") {
       const columnsChange = Math.round(deltaX / columnWidth);
       const desired = Math.max(1, Math.min(this.startColspan + columnsChange, this.gridState.maxColumns));
-  const snapshotSpan = this.currentItem.colspan;
-  const result = this.gridState.resizeRight(this.currentItem.id, desired);
-  const finalSpan = result.finalSpan;
-  // revert state change for preview only
-  this.gridState.updateItem(this.currentItem.id, { colspan: snapshotSpan });
+      // Snapshot entire state, simulate, then restore
+      const snapshot = this.gridState.exportState();
+      const result = this.gridState.resizeRight(this.currentItem.id, desired);
+      const finalSpan = result.finalSpan;
+      this.gridState.importState(snapshot);
       previewColspan = finalSpan;
       this.updateResizeGhost(previewColspan);
       this.updateGridOverlay(previewColspan);
     } else {
       const columnsChange = Math.round(-deltaX / columnWidth); // drag left increases span
       const desiredSpan = Math.max(1, Math.min(this.startColspan + columnsChange, this.gridState.maxColumns));
-      const snapshotSpan = this.currentItem.colspan;
-      const snapshotStart = this.currentItem.start;
-  const { finalSpan, finalStart } = this.gridState.resizeLeft(this.currentItem.id, desiredSpan);
-      // revert state
-      this.gridState.updateItem(this.currentItem.id, { start: snapshotStart, colspan: snapshotSpan });
+      // Snapshot entire state, simulate, then restore
+      const snapshot = this.gridState.exportState();
+      const { finalSpan, finalStart } = this.gridState.resizeLeft(this.currentItem.id, desiredSpan);
+      this.gridState.importState(snapshot);
       previewColspan = finalSpan;
       // update size and position for left expansion
       this.updateResizeGhost(previewColspan);
@@ -164,21 +163,31 @@ export class GridResizeHandler {
 
     let finalColspan = this.startColspan;
     let newStart = this.currentItem.start;
+    let changeList = [];
     if (this.side === "right") {
       const columnsChange = Math.round(deltaX / columnWidth);
       const desired = Math.max(1, Math.min(this.startColspan + columnsChange, this.gridState.maxColumns));
       const result = this.gridState.resizeRight(this.currentItem.id, desired);
       finalColspan = result.finalSpan;
-      // Emit and update DOM
-      this.domManager.updateGridItemElement(this.currentItem.id, { colspan: finalColspan });
+      changeList = result.changes || [];
+      // Update DOM for all changes
+      changeList.forEach((ch) => {
+        this.domManager.updateGridItemElement(ch.id, { start: ch.start, colspan: ch.colspan });
+      });
     } else {
       const columnsChange = Math.round(-deltaX / columnWidth);
       const desiredSpan = Math.max(1, Math.min(this.startColspan + columnsChange, this.gridState.maxColumns));
       const result = this.gridState.resizeLeft(this.currentItem.id, desiredSpan);
       finalColspan = result.finalSpan;
       newStart = result.finalStart;
-      this.domManager.updateGridItemElement(this.currentItem.id, { start: newStart, colspan: finalColspan });
+      changeList = result.changes || [];
+      changeList.forEach((ch) => {
+        this.domManager.updateGridItemElement(ch.id, { start: ch.start, colspan: ch.colspan });
+      });
     }
+
+    // Sync orders in DOM after state reorder
+    this.domManager.syncItemOrders(this.gridState.items);
 
     // Emit grid state change event
     this.eventBus.emit(EVENTS.GRID_ITEM_UPDATED, {
@@ -188,7 +197,7 @@ export class GridResizeHandler {
       newStart,
       side: this.side,
     });
-    this.eventBus.emit(EVENTS.GRID_LAYOUT_CHANGED, { reason: "resize" });
+    this.eventBus.emit(EVENTS.GRID_LAYOUT_CHANGED, { reason: "resize", changes: changeList });
     this.eventBus.emit(EVENTS.STATUS_UPDATE_NEEDED);
 
     this.endResize();
