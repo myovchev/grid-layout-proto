@@ -97,28 +97,26 @@ Transform the static 12-column CSS grid into a dynamic, user-controlled interfac
 - Run `Phase4Demo.runAllTests()` in browser console for comprehensive testing
 - Manual testing available through UI interactions
 
-### Phase 5: Cell Movement
+### Phase 5: Cell Movement and additional Resizing
 
-#### 5.1 Cell Movement Interface
-- Add move handles to each cell (left edge or top center)
+#### 5.1 Cell Movement and additional Resizing Interface
+- Add move handles to each cell (top center)
 - Visual indicators for move zones/drop targets
 - Drag-and-drop functionality to reorder cells
-- Keyboard shortcuts for moving cells (arrow keys + modifier)
+- Add left side resize handles for additional resizing options
 
-
-#### 5.2 Movement Logic
-- Preserve cell colspan during movement when possible
-- Move from "span" based positions to "start"/"end" positions based again on CSS variables
-- Cells position can be any valid space in the currently available grid space, even after auto pushing other cells in order to fit the space
-- Resizing a cell now can "shrink" other cells to the left or right to fit the new size. A sensible algorithm about that is needed.
-- Cells can now be resized from the right edge as well.
-- A possible algorithm to allow shrinking other cells while resizing is:
-  - Record the cell sizes and positions before resizing 
-  - Attempt to shrink by 1 the largest current cell
-  - Repeat until the cell can fit in the available space or no more cells can be shrunk
-  - Introduce minimum size configuration to be applied to cells, defaulting to 1 column
-- Allow moved cell to "push" other cells to the left or right
+#### 5.2 Movement and advanced resize Logic
+- Resizing a cell now can nudge other cells to the left or right when there is space available.
+- Cells can be resized with a left side handle as well now. The same rules apply as for the right side resizing - can happen only if there is enough space available.
+- Reuse existing resize logic for right side resizing.
+- The cells now can be positioned on any valid space (start column line). This is recorded in the grid state alongside the span value. All calculations are now performed based on the start value and span value per cell.
+- The grid can have "empty" cells (grid lines not filled with a cell), but the total number of occupied columns should not exceed the maximum configured columns.
+- Cells can now be moved using drag-and-drop functionality.
+- Cells have a move handle (top right, beside the close button) that allows users to drag the cell to a new position.
+- Preserve cell colspan during movement
+- When a cell is moved before/after another cell and there is no immediate space available, the grid will automatically reflow to accommodate the new position.
 - Handle insertion between existing cells
+- Update the grid state with new positions of all affected cells after movement
 - Auto-reflow grid layout after movement
 - Validate that movement and resizing doesn't break grid constraints
 
@@ -127,76 +125,7 @@ Transform the static 12-column CSS grid into a dynamic, user-controlled interfac
 - Highlight valid drop zones
 - Show insertion indicators between cells
 - Smooth animations for position changes
-
-### Phase 6: Cell Removal
-
-#### 6.1 Delete Interface
-- Add delete button or icon to each cell (corner or overlay)
-- Confirmation dialog for accidental deletion prevention
-- Keyboard shortcut support (Delete key when cell is selected)
-
-#### 6.2 Removal Logic
-- Remove DOM element from container
-- Update grid state management
-- Recalculate available columns
-- Optional: auto-reflow remaining cells
-
-### Phase 7: Enhanced User Experience
-
-#### 7.1 Visual Feedback Systems
-- Grid line overlays to show column boundaries
-- Color-coded column usage indicator
-- Hover states for resize handles, move handles, and cells
-- Loading states and transitions
-
-#### 7.2 Accessibility Improvements
-- Screen reader announcements for grid changes
-- Keyboard navigation between cells
-- Focus management for dynamic content
-- High contrast mode support
-- Announce cell position changes during movement
-
-#### 7.3 Error Handling and Validation
-- User-friendly error messages for invalid operations
-- Graceful handling of edge cases
-- Undo/redo functionality (optional advanced feature)
-
-### Phase 8: Responsive Behavior Integration
-
-#### 8.1 Screen Size Adaptation
-- Ensure dynamic cells work with existing screen size preview
-- Handle colspan recalculation for tablet (2 columns) and mobile (1 column)
-- Maintain cell relationships across screen size changes
-- Preserve cell order during responsive transitions
-
-#### 8.2 Responsive Validation
-- Different validation rules for different screen sizes
-- Preview how dynamic layout looks across all breakpoints
-- Ensure no layout breaks during screen size switches
-- Handle cell movement constraints in different responsive modes
-
-### Phase 9: Advanced Features (Optional)
-
-#### 9.1 Enhanced Drag and Drop
-- Allow dragging cells to reorder them (extends basic movement)
-- Visual drop zones and insertion indicators
-- Maintain grid constraints during drag operations
-- Support for touch devices with gesture-based movement
-
-#### 9.2 Cell Templates
-- Predefined cell sizes (quarter, half, full width)
-- Quick-add buttons for common layouts
-- Layout presets (sidebar + content, header + columns, etc.)
-
-#### 9.3 Export/Import
-- Save current grid configuration to JSON
-- Load saved configurations
-- Share configurations via URL parameters
-
-#### 9.4 Cell Content Editing
-- Allow users to edit cell text/content
-- Rich text or HTML content support
-- Cell-specific styling options
+- Do not change existing ghosting related styles (grid lines, column indicators, opacity, etc.), build on top of existing styles
 
 ## Technical Considerations
 

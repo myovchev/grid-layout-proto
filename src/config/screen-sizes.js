@@ -20,18 +20,18 @@ export const screenSizes = {
     name: "Small Desktop",
     width: "1200px",
     maxWidth: "1200px",
-    label: "Small Desktop (1200px)",
+    label: "Small Desktop",
   },
   tablet: {
     name: "Tablet",
     width: "1000px",
     maxWidth: "1000px",
-    label: "Tablet (1000px)",
+    label: "Tablet",
   },
   mobile: {
     name: "Mobile",
     width: "480px",
     maxWidth: "480px",
-    label: "Mobile (480px)",
+    label: "Mobile",
   },
 };
