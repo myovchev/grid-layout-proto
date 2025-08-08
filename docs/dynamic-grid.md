@@ -156,12 +156,6 @@ Transform the static 12-column CSS grid into a dynamic, user-controlled interfac
 2. ✅ **Phase 2 (Data Management)** - Completed: Grid state management and validation
 3. ✅ **Phase 3 (Dynamic Creation)** - Completed: Add and remove cell functionality
 4. ✅ **Phase 4 (Interactive Resizing)** - Completed: Drag-to-resize and button controls
-5. 🔄 **Phase 6 (Cell Removal)** - Next: Enhanced delete functionality (can be done before Phase 5)
-6. 🔄 **Phase 5 (Cell Movement)** - Pending: Cell reordering with drag-and-drop
-7. 🔄 **Phase 7 (UX improvements)** - Pending: Enhanced visual feedback and accessibility
-8. 🔄 **Phase 8 (Responsive integration)** - Pending: Screen size compatibility
-9. 🔄 **Phase 9 (Advanced features)** - Pending: Templates, export/import, content editing
-
-**Note:** Phase 6 (Cell Removal) can be enhanced next as it's simpler than Phase 5 (Movement) and will provide a good foundation for the more complex drag-and-drop functionality.
+5. 🔄 **Phase 5 (Cell Movement and more resizing)** - Pending: Cell reordering with drag-and-drop
 
 This plan provides a solid foundation for creating an intuitive, dynamic grid system while maintaining the existing responsive preview functionality.
