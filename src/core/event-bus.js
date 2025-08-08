@@ -111,4 +111,12 @@ export const EVENTS = {
 
   // Grid item events
   GRID_ITEM_UPDATED: "grid:item:updated",
+
+  // Drag & drop (movement)
+  USER_DRAG_START: "user:drag:start",
+  USER_DRAG_MOVE: "user:drag:move",
+  USER_DRAG_END: "user:drag:end",
+  GRID_ITEM_MOVED: "grid:item:moved",
+  GRID_LAYOUT_CHANGED: "grid:layout:changed",
+  DRAG_PREVIEW_UPDATED: "drag:preview:updated",
 };

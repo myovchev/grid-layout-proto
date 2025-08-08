@@ -66,12 +66,29 @@ export class GridState {
       id: gridConfig.generateId(), // Use random generated ID
       internalId: this.nextInternalId++, // Keep internal counter for debugging
       colspan: colspan,
+      // New start property; set after computing placement
+      start: undefined,
       order: this.items.length,
-      position: this.items.length, // Auto-calculated position
+      position: this.items.length, // Auto-calculated position (legacy)
       created: Date.now(),
     };
 
+    // Compute first-fit placement by gaps; allow gaps to exist
+    const start = this.findFirstFit(colspan);
+    if (start == null) {
+      // Fallback: pack to the right if still within bounds
+      const lastEnd = this.getIntervals().reduce((e, i) => Math.max(e, i.end), 0);
+      const candidateStart = Math.max(1, lastEnd + 1);
+      if (!this.canPlaceAt(candidateStart, colspan)) {
+        throw new Error("No valid placement found for new item");
+      }
+      newItem.start = candidateStart;
+    } else {
+      newItem.start = start;
+    }
+
     this.items.push(newItem);
+    this.reorderByStart();
     console.log(`Added item to state:`, newItem);
     return newItem;
   }
@@ -130,7 +147,23 @@ export class GridState {
       }
     }
 
+    // If start is provided, validate placement with potential temporary update
+    if (properties.start !== undefined) {
+      const newStart = properties.start;
+      const span = properties.colspan !== undefined ? properties.colspan : item.colspan;
+      if (!this.canPlaceAt(newStart, span, id)) {
+        throw new Error(`Invalid start placement at ${newStart}`);
+      }
+    }
+
     Object.assign(item, properties);
+    // Maintain invariants
+    if (item.start === undefined) {
+      // Backfill if importing legacy state
+      const lastEnd = this.getIntervals(id).reduce((e, i) => Math.max(e, i.end), 0);
+      item.start = Math.max(1, lastEnd + 1);
+    }
+    this.reorderByStart();
     console.log(`Updated item in state:`, item);
     return item;
   }
@@ -189,6 +222,25 @@ export class GridState {
    * Reorder items and update their position/order properties
    */
   reorderItems() {
+    // Legacy: preserve existing behavior (by array order)
+    this.items.forEach((item, index) => {
+      item.order = index;
+      item.position = index;
+    });
+  }
+
+  /**
+   * Reorder by start to reflect visual left-to-right sequence
+   */
+  reorderByStart() {
+    // Stable sort by start, then existing order
+    this.items.sort((a, b) => {
+      const sa = a.start ?? Number.MAX_SAFE_INTEGER;
+      const sb = b.start ?? Number.MAX_SAFE_INTEGER;
+      if (sa !== sb) return sa - sb;
+      return (a.order ?? 0) - (b.order ?? 0);
+    });
+    // Reassign order/position sequentially
     this.items.forEach((item, index) => {
       item.order = index;
       item.position = index;
@@ -220,6 +272,20 @@ export class GridState {
         `Grid constraint violation: ${totalColumns} columns used, maximum is ${this.maxColumns}`
       );
     }
+    // Additionally ensure no overlaps and bounds for start-based model
+    const intervals = this.getIntervals();
+    for (const I of intervals) {
+      if (I.start < 1 || I.end > this.maxColumns) {
+        throw new Error(`Item ${I.id} out of bounds`);
+      }
+    }
+    for (let i = 0; i < intervals.length - 1; i++) {
+      const a = intervals[i];
+      const b = intervals[i + 1];
+      if (a.end >= b.start) {
+        throw new Error(`Overlap between ${a.id} and ${b.id}`);
+      }
+    }
     return true;
   }
 
@@ -246,14 +312,216 @@ export class GridState {
    * @param {Object} state - State object to import
    */
   importState(state) {
-    this.items = state.items || [];
+    this.items = (state.items || []).map((it, idx) => ({ ...it }));
     this.nextInternalId = state.nextInternalId || 1;
     this.currentScreenSize = state.currentScreenSize || "desktop";
     // Update grid config if provided
     if (state.config && state.config.totalColumns) {
       gridConfig.totalColumns = state.config.totalColumns;
     }
+    // Migrate legacy items without start
+    let lastEnd = 0;
+    for (const item of this.items) {
+      if (item.start == null) {
+        item.start = Math.min(this.maxColumns, lastEnd + 1);
+      }
+      lastEnd = Math.min(this.maxColumns, item.start + item.colspan - 1);
+    }
+    this.reorderByStart();
     this.validateGridConstraints();
     console.log("Imported grid state:", this.exportState());
+  }
+
+  // ---------- Phase 5 helpers: intervals, gaps, placement ----------
+
+  /**
+   * Get intervals sorted by start; optionally exclude an id
+   */
+  getIntervals(excludeId) {
+    const items = this.items
+      .filter((i) => i.id !== excludeId)
+      .map((i) => ({
+        id: i.id,
+        start: i.start ?? 1,
+        end: (i.start ?? 1) + i.colspan - 1,
+        colspan: i.colspan,
+        order: i.order ?? 0,
+      }))
+      .sort((a, b) => (a.start === b.start ? a.order - b.order : a.start - b.start));
+    return items;
+  }
+
+  /**
+   * Compute free gaps within [1, maxColumns]
+   */
+  getFreeGaps(excludeId) {
+    const intervals = this.getIntervals(excludeId);
+    const gaps = [];
+    let prevEnd = 0;
+    for (const I of intervals) {
+      if (I.start > prevEnd + 1) {
+        gaps.push({ start: prevEnd + 1, end: I.start - 1, size: I.start - prevEnd - 1 });
+      }
+      prevEnd = I.end;
+    }
+    if (prevEnd < this.maxColumns) {
+      gaps.push({ start: prevEnd + 1, end: this.maxColumns, size: this.maxColumns - prevEnd });
+    }
+    return gaps;
+  }
+
+  /**
+   * Find first gap large enough to fit span
+   */
+  findFirstFit(span) {
+    const gaps = this.getFreeGaps();
+    const g = gaps.find((g) => g.size >= span);
+    return g ? g.start : null;
+  }
+
+  /**
+   * Check if an item can be placed at start with span; optionally exclude an existing id
+   */
+  canPlaceAt(start, span, excludeId) {
+    if (start < 1 || start + span - 1 > this.maxColumns) return false;
+    const intervals = this.getIntervals(excludeId);
+    const s = start;
+    const e = start + span - 1;
+    for (const I of intervals) {
+      if (Math.max(s, I.start) <= Math.min(e, I.end)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /**
+   * Move item to a target start; optionally reflow on overlaps.
+   */
+  moveItemToStart(id, targetStart, mode = "absolute") {
+    const item = this.getItem(id);
+    if (!item) throw new Error(`Item ${id} not found`);
+    const oldStart = item.start;
+    const span = item.colspan;
+
+    if (this.canPlaceAt(targetStart, span, id)) {
+      item.start = targetStart;
+      this.reorderByStart();
+      return { moved: true, reflowed: false, old: { start: oldStart } };
+    }
+
+    if (mode && mode.startsWith("insert")) {
+      // Simple reflow-right: push overlapping neighbors to the right minimally
+      const temp = this.getIntervals(id);
+      const candidate = { id, start: targetStart, end: targetStart + span - 1 };
+      const joined = [...temp, candidate].sort((a, b) => a.start - b.start);
+      // Recompute sequentially ensuring no overlap
+      let overflow = false;
+      for (let i = 0; i < joined.length - 1; i++) {
+        const a = joined[i];
+        const b = joined[i + 1];
+        if (a.end >= b.start) {
+          const shift = a.end - b.start + 1;
+          b.start += shift;
+          b.end += shift;
+          if (b.end > this.maxColumns) {
+            overflow = true;
+            break;
+          }
+        }
+      }
+      if (!overflow) {
+        // Apply back to items
+        item.start = candidate.start;
+        // Map computed starts
+        for (const J of joined) {
+          if (J.id === id) continue;
+          const it = this.getItem(J.id);
+          if (it) it.start = J.start;
+        }
+        this.reorderByStart();
+        return { moved: true, reflowed: true, old: { start: oldStart } };
+      }
+    }
+
+    return { moved: false, reflowed: false, old: { start: oldStart } };
+  }
+
+  getNeighborLeft(id) {
+    const intervals = this.getIntervals();
+    const idx = intervals.findIndex((i) => i.id === id);
+    return idx > 0 ? intervals[idx - 1] : null;
+  }
+
+  getNeighborRight(id) {
+    const intervals = this.getIntervals();
+    const idx = intervals.findIndex((i) => i.id === id);
+    return idx >= 0 && idx < intervals.length - 1 ? intervals[idx + 1] : null;
+  }
+
+  getFreeSpaceLeftOf(id) {
+    const me = this.getIntervals().find((i) => i.id === id);
+    if (!me) return 0;
+    const left = this.getNeighborLeft(id);
+    const leftEdge = left ? left.end + 1 : 1;
+    return Math.max(0, me.start - leftEdge);
+  }
+
+  getFreeSpaceRightOf(id) {
+    const me = this.getIntervals().find((i) => i.id === id);
+    if (!me) return 0;
+    const right = this.getNeighborRight(id);
+    const rightEdge = right ? right.start - 1 : this.maxColumns;
+    return Math.max(0, rightEdge - me.end);
+    }
+
+  /**
+   * Left resize: adjust start and colspan while respecting gaps only (no cascade yet)
+   */
+  resizeLeft(id, newSpan) {
+    const item = this.getItem(id);
+    if (!item) throw new Error(`Item ${id} not found`);
+    newSpan = Math.max(1, Math.min(newSpan, this.maxColumns));
+    const currentSpan = item.colspan;
+    const desiredStart = item.start + currentSpan - newSpan; // keep right edge fixed
+    let clampedStart;
+    if (newSpan >= currentSpan) {
+      // Expanding left: cap by available space to the left
+      const maxShiftLeft = this.getFreeSpaceLeftOf(id);
+      const minAllowed = Math.max(1, item.start - maxShiftLeft);
+      const maxAllowed = item.start;
+      clampedStart = Math.max(minAllowed, Math.min(desiredStart, maxAllowed));
+    } else {
+      // Shrinking: allow moving start to the right up to end
+      const end = item.start + currentSpan - 1;
+      const minAllowed = item.start;
+      const maxAllowed = end; // desiredStart never exceeds end
+      clampedStart = Math.max(minAllowed, Math.min(desiredStart, maxAllowed));
+    }
+    const finalSpan = currentSpan + (item.start - clampedStart);
+    if (!this.canPlaceAt(clampedStart, finalSpan, id)) {
+      return { applied: false, finalStart: item.start, finalSpan: item.colspan };
+    }
+    item.start = clampedStart;
+    item.colspan = finalSpan;
+    this.reorderByStart();
+    return { applied: true, finalStart: item.start, finalSpan: item.colspan };
+  }
+
+  /**
+   * Right resize: adjust colspan using right-side free space only (no cascade yet)
+   */
+  resizeRight(id, newSpan) {
+    const item = this.getItem(id);
+    if (!item) throw new Error(`Item ${id} not found`);
+    newSpan = Math.max(1, Math.min(newSpan, this.maxColumns));
+    const maxRight = this.getFreeSpaceRightOf(id) + item.colspan;
+    const finalSpan = Math.min(newSpan, maxRight);
+    if (!this.canPlaceAt(item.start, finalSpan, id)) {
+      return { applied: false, finalStart: item.start, finalSpan: item.colspan };
+    }
+    item.colspan = finalSpan;
+    this.reorderByStart();
+    return { applied: true, finalStart: item.start, finalSpan: item.colspan };
   }
 }

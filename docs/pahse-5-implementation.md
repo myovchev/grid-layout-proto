@@ -444,3 +444,11 @@ At each step, ensure GRID_STATE_CHANGED updates GridStatus and button states.
 
 ---
 This document is sufficient to implement Phase 5 without re-reading the codebase. Search only these sections during implementation to map tasks to files and methods.
+
+
+Next steps:
+
+Implement full nudge cascade on resize (left and right) to shift neighbors when space exists; integrate with GRID_LAYOUT_CHANGED for smooth updates.
+Enhance drag ghost positioning and drop indicators (compute/paint lines for valid starts; snap preview).
+Keyboard-accessible move (arrow keys on move handle) and more explicit ARIA announcements.
+Consider keeping logical 12-column grid for preview (don’t switch to 2/1 columns) to better align with start-line placement; current tablet/mobile preview reduces columns which may constrain placement.

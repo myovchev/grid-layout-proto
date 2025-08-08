@@ -21,6 +21,7 @@ import { DOMManager } from "./ui/dom-manager.js";
 import { Feedback } from "./ui/feedback.js";
 import { Accessibility } from "./ui/accessibility.js";
 import { GridResizeHandler } from "./ui/resize-handler.js";
+import { GridDragDropHandler } from "./ui/drag-drop-handler.js";
 
 // Import component modules
 import { GridControls } from "./components/grid-controls.js";
@@ -98,6 +99,13 @@ export class GridPrototypeApp {
         this.modules.domManager
       );
 
+      // Initialize drag & drop handler
+      this.modules.dragDropHandler = new GridDragDropHandler(
+        this.eventBus,
+        this.modules.gridState,
+        this.modules.domManager
+      );
+
       // Initialize accessibility features
       this.modules.accessibility.init();
 
@@ -151,6 +159,11 @@ export class GridPrototypeApp {
     );
     this.eventBus.on(EVENTS.USER_RESIZE_END, (data) =>
       this.handleResizeItem(data.itemId, data.newColspan)
+    );
+
+    // Movement
+    this.eventBus.on(EVENTS.USER_DRAG_END, (data) =>
+      this.handleMoveItem(data.itemId, data.targetStart)
     );
 
     // Handle state changes to update UI
@@ -369,10 +382,16 @@ export class GridPrototypeApp {
       // Create DOM element
       const element = this.modules.domManager.createGridItemElement(newItem);
       this.modules.domManager.animateElementAddition(element);
+  // Ensure CSS vars reflect placement
+  element.style.setProperty("--span", newItem.colspan);
+  if (newItem.start != null) element.style.setProperty("--colstart", newItem.start);
+  if (typeof newItem.order === "number") element.style.setProperty("--order", newItem.order);
 
       // Emit events for other parts of the app to react
       this.eventBus.emit(EVENTS.GRID_ITEM_ADDED, { item: newItem, element });
       this.eventBus.emit(EVENTS.GRID_STATE_CHANGED);
+  // Keep --order in sync for all items
+  this.modules.domManager.syncItemOrders(this.modules.gridState.items);
 
       this.modules.accessibility.announceToScreenReader(
         `${CONSTANTS.SCREEN_READER.ITEM_ADDED}: ${newItem.colspan} column${
@@ -430,6 +449,8 @@ export class GridPrototypeApp {
     try {
       const removedItem = this.modules.gridState.removeItem(itemId);
       this.modules.domManager.removeGridItemElement(itemId);
+  // Re-sync orders after removal
+  this.modules.domManager.syncItemOrders(this.modules.gridState.items);
 
       // Emit events
       this.eventBus.emit(EVENTS.GRID_ITEM_REMOVED, { item: removedItem });
@@ -481,6 +502,8 @@ export class GridPrototypeApp {
       this.modules.domManager.updateGridItemElement(itemId, {
         colspan: newColspan,
       });
+  // Resizing may reorder by start; sync orders
+  this.modules.domManager.syncItemOrders(this.modules.gridState.items);
 
       // Update resize controls if they exist
       if (this.components.resizeControls) {
@@ -512,6 +535,59 @@ export class GridPrototypeApp {
       );
       this.modules.accessibility.announceToScreenReader(
         `Failed to resize item: ${error.message}`
+      );
+    }
+  }
+
+  /**
+   * Handle moving an item to a new start line
+   */
+  handleMoveItem(itemId, targetStart) {
+    try {
+      const validation = this.modules.validator.validateMove(itemId, targetStart);
+      if (!validation.valid) {
+        this.modules.feedback.showErrorFeedback(
+          document.querySelector(`[data-id="${itemId}"]`),
+          "Invalid drop position"
+        );
+        return;
+      }
+      const mode = validation.reason === "reflow-required" ? "insert-after" : "absolute";
+      const result = this.modules.gridState.moveItemToStart(
+        itemId,
+        validation.adjustedStart,
+        mode
+      );
+      if (!result.moved) {
+        this.modules.feedback.showErrorFeedback(
+          document.querySelector(`[data-id="${itemId}"]`),
+          "Move failed"
+        );
+        return;
+      }
+      const item = this.modules.gridState.getItem(itemId);
+      this.modules.domManager.updateGridItemElement(itemId, {
+        start: item.start,
+        colspan: item.colspan,
+      });
+  // Moving reorders items; sync orders for all
+  this.modules.domManager.syncItemOrders(this.modules.gridState.items);
+      this.eventBus.emit(EVENTS.GRID_ITEM_MOVED, {
+        itemId,
+        oldStart: result.old.start,
+        newStart: item.start,
+        reflowed: result.reflowed,
+      });
+      this.eventBus.emit(EVENTS.GRID_LAYOUT_CHANGED, { reason: "move" });
+      this.eventBus.emit(EVENTS.GRID_STATE_CHANGED);
+      this.modules.accessibility.announceToScreenReader(
+        `Grid item moved to start line ${item.start}`
+      );
+    } catch (error) {
+      console.error("Error moving item:", error.message);
+      this.modules.feedback.showErrorFeedback(
+        document.querySelector(`[data-id="${itemId}"]`),
+        "Failed to move item"
       );
     }
   }

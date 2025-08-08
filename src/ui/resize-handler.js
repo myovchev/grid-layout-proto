@@ -25,6 +25,8 @@ export class GridResizeHandler {
     this.gridContainer = null;
     this.resizeGhost = null;
     this.gridOverlay = null;
+  this.side = "right"; // default
+  this.startStart = 0; // original start
 
     this.setupEventListeners();
     this.initializeDOM();
@@ -72,7 +74,7 @@ export class GridResizeHandler {
   handleResizeStart(data) {
     if (this.isResizing) return;
 
-    const { itemId, element, startX } = data;
+  const { itemId, element, startX, side } = data;
     const item = this.gridState.getItem(itemId);
 
     if (!item) {
@@ -85,6 +87,8 @@ export class GridResizeHandler {
     this.currentElement = element;
     this.startX = startX;
     this.startColspan = item.colspan;
+  this.side = side || "right";
+  this.startStart = item.start;
 
     // Add resizing class to element and container
     element.classList.add("resizing");
@@ -116,23 +120,35 @@ export class GridResizeHandler {
     const containerRect = this.gridContainer.getBoundingClientRect();
     const columnWidth = containerRect.width / this.gridState.maxColumns;
 
-    // Calculate new colspan based on mouse position
-    const columnsChange = Math.round(deltaX / columnWidth);
-    const newColspan = Math.max(
-      1,
-      Math.min(this.startColspan + columnsChange, this.gridState.maxColumns)
-    );
-
-    // Validate new colspan doesn't exceed available space
-    const maxPossibleColspan =
-      this.currentItem.colspan + this.gridState.remainingColumns;
-    const validColspan = Math.min(newColspan, maxPossibleColspan);
-
-    // Update ghost preview
-    this.updateResizeGhost(validColspan);
-
-    // Update grid overlay indicators
-    this.updateGridOverlay(validColspan);
+    let previewColspan = this.startColspan;
+  if (this.side === "right") {
+      const columnsChange = Math.round(deltaX / columnWidth);
+      const desired = Math.max(1, Math.min(this.startColspan + columnsChange, this.gridState.maxColumns));
+  const snapshotSpan = this.currentItem.colspan;
+  const result = this.gridState.resizeRight(this.currentItem.id, desired);
+  const finalSpan = result.finalSpan;
+  // revert state change for preview only
+  this.gridState.updateItem(this.currentItem.id, { colspan: snapshotSpan });
+      previewColspan = finalSpan;
+      this.updateResizeGhost(previewColspan);
+      this.updateGridOverlay(previewColspan);
+    } else {
+      const columnsChange = Math.round(-deltaX / columnWidth); // drag left increases span
+      const desiredSpan = Math.max(1, Math.min(this.startColspan + columnsChange, this.gridState.maxColumns));
+      const snapshotSpan = this.currentItem.colspan;
+      const snapshotStart = this.currentItem.start;
+  const { finalSpan, finalStart } = this.gridState.resizeLeft(this.currentItem.id, desiredSpan);
+      // revert state
+      this.gridState.updateItem(this.currentItem.id, { start: snapshotStart, colspan: snapshotSpan });
+      previewColspan = finalSpan;
+      // update size and position for left expansion
+      this.updateResizeGhost(previewColspan);
+      if (finalStart !== undefined) {
+        const left = (finalStart - 1) * columnWidth;
+        this.resizeGhost.style.left = left + "px";
+      }
+      this.updateGridOverlay(previewColspan);
+    }
   }
 
   /**
@@ -146,46 +162,34 @@ export class GridResizeHandler {
     const containerRect = this.gridContainer.getBoundingClientRect();
     const columnWidth = containerRect.width / this.gridState.maxColumns;
 
-    // Calculate final colspan
-    const columnsChange = Math.round(deltaX / columnWidth);
-    const newColspan = Math.max(
-      1,
-      Math.min(this.startColspan + columnsChange, this.gridState.maxColumns)
-    );
-
-    // Validate and constrain colspan
-    const maxPossibleColspan =
-      this.currentItem.colspan + this.gridState.remainingColumns;
-    const finalColspan = Math.min(newColspan, maxPossibleColspan);
-
-    // Apply the resize if there's a change
-    if (finalColspan !== this.currentItem.colspan) {
-      try {
-        this.gridState.updateItem(this.currentItem.id, {
-          colspan: finalColspan,
-        });
-        this.domManager.updateGridItemElement(this.currentItem.id, {
-          colspan: finalColspan,
-        });
-
-        // Emit grid state change event
-        this.eventBus.emit(EVENTS.GRID_ITEM_UPDATED, {
-          itemId: this.currentItem.id,
-          oldColspan: this.startColspan,
-          newColspan: finalColspan,
-        });
-
-        // Update grid status
-        this.eventBus.emit(EVENTS.STATUS_UPDATE_NEEDED);
-
-        console.log(
-          `Resized item ${this.currentItem.id} from ${this.startColspan} to ${finalColspan} columns`
-        );
-      } catch (error) {
-        console.warn("Resize failed:", error.message);
-        // Could emit a failure event or show user feedback here
-      }
+    let finalColspan = this.startColspan;
+    let newStart = this.currentItem.start;
+    if (this.side === "right") {
+      const columnsChange = Math.round(deltaX / columnWidth);
+      const desired = Math.max(1, Math.min(this.startColspan + columnsChange, this.gridState.maxColumns));
+      const result = this.gridState.resizeRight(this.currentItem.id, desired);
+      finalColspan = result.finalSpan;
+      // Emit and update DOM
+      this.domManager.updateGridItemElement(this.currentItem.id, { colspan: finalColspan });
+    } else {
+      const columnsChange = Math.round(-deltaX / columnWidth);
+      const desiredSpan = Math.max(1, Math.min(this.startColspan + columnsChange, this.gridState.maxColumns));
+      const result = this.gridState.resizeLeft(this.currentItem.id, desiredSpan);
+      finalColspan = result.finalSpan;
+      newStart = result.finalStart;
+      this.domManager.updateGridItemElement(this.currentItem.id, { start: newStart, colspan: finalColspan });
     }
+
+    // Emit grid state change event
+    this.eventBus.emit(EVENTS.GRID_ITEM_UPDATED, {
+      itemId: this.currentItem.id,
+      oldColspan: this.startColspan,
+      newColspan: finalColspan,
+      newStart,
+      side: this.side,
+    });
+    this.eventBus.emit(EVENTS.GRID_LAYOUT_CHANGED, { reason: "resize" });
+    this.eventBus.emit(EVENTS.STATUS_UPDATE_NEEDED);
 
     this.endResize();
   }

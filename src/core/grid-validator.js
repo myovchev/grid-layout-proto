@@ -290,4 +290,65 @@ export class GridValidator {
     // Use the optimal size if it fits, otherwise use what's available
     return Math.min(optimal, remaining);
   }
+
+  // ---- Phase 5: movement & start-aware resize validation ----
+
+  validateMove(itemId, targetStart) {
+    const item = this.gridState.getItem(itemId);
+    if (!item) return { valid: false, adjustedStart: null, reason: "not-found" };
+    const span = item.colspan;
+    const clamped = Math.max(1, Math.min(targetStart, this.gridState.maxColumns - span + 1));
+    if (this.gridState.canPlaceAt(clamped, span, itemId)) {
+      return { valid: true, adjustedStart: clamped };
+    }
+    // Try reflow-right feasibility (lightweight check)
+  const snapshot = this.gridState.exportState();
+  const result = this.gridState.moveItemToStart(itemId, clamped, "insert-after");
+  const moved = result.moved;
+  // restore state
+  this.gridState.importState(snapshot);
+  if (moved) return { valid: true, adjustedStart: clamped, reason: "reflow-required" };
+    return { valid: false, adjustedStart: null, reason: "collision" };
+  }
+
+  validateResizeLeft(itemId, newSpan) {
+    const item = this.gridState.getItem(itemId);
+    if (!item) return { valid: false, reason: "not-found" };
+    newSpan = Math.max(1, Math.min(newSpan, this.gridState.maxColumns));
+    const currentSpan = item.colspan;
+    const desiredStart = item.start + currentSpan - newSpan; // keep right edge fixed
+    let clampedStart;
+    if (newSpan >= currentSpan) {
+      const maxShiftLeft = this.gridState.getFreeSpaceLeftOf(itemId);
+      const minAllowed = Math.max(1, item.start - maxShiftLeft);
+      const maxAllowed = item.start;
+      clampedStart = Math.max(minAllowed, Math.min(desiredStart, maxAllowed));
+    } else {
+      const end = item.start + currentSpan - 1;
+      const minAllowed = item.start;
+      const maxAllowed = end;
+      clampedStart = Math.max(minAllowed, Math.min(desiredStart, maxAllowed));
+    }
+    const finalSpan = currentSpan + (item.start - clampedStart);
+    const ok = this.gridState.canPlaceAt(clampedStart, finalSpan, itemId);
+    return { valid: ok, finalStart: clampedStart, finalSpan };
+  }
+
+  validateResizeRight(itemId, newSpan) {
+    const item = this.gridState.getItem(itemId);
+    if (!item) return { valid: false, reason: "not-found" };
+    newSpan = Math.max(1, Math.min(newSpan, this.gridState.maxColumns));
+    const maxRight = this.gridState.getFreeSpaceRightOf(itemId) + item.colspan;
+    const finalSpan = Math.min(newSpan, maxRight);
+    const ok = this.gridState.canPlaceAt(item.start, finalSpan, itemId);
+    return { valid: ok, finalStart: item.start, finalSpan };
+  }
+
+  computeFreeSpaceLeft(itemId) {
+    return this.gridState.getFreeSpaceLeftOf(itemId);
+  }
+
+  computeFreeSpaceRight(itemId) {
+    return this.gridState.getFreeSpaceRightOf(itemId);
+  }
 }

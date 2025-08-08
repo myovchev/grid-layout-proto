@@ -57,6 +57,14 @@ export class DOMManager {
     element.setAttribute("data-id", item.id);
     element.setAttribute("data-colspan", item.colspan);
     element.setAttribute("data-internal-id", item.internalId);
+    // Set CSS order variable for placement influence
+    if (typeof item.order === "number") {
+      element.style.setProperty("--order", item.order);
+    }
+    if (item.start != null) {
+      element.setAttribute("data-start", item.start);
+      element.style.setProperty("--colstart", item.start);
+    }
 
     // Set CSS variable for column span
     element.style.setProperty("--span", item.colspan);
@@ -85,6 +93,15 @@ export class DOMManager {
     );
     resizeHandle.title = `Resize item ${item.internalId}`;
 
+    // Create left resize handle
+    const resizeHandleLeft = document.createElement("button");
+    resizeHandleLeft.className = "item-resize-handle-left";
+    resizeHandleLeft.setAttribute(
+      "aria-label",
+      `Resize left for grid item ${item.internalId}`
+    );
+    resizeHandleLeft.title = `Resize left ${item.internalId}`;
+
     // Add resize handle event listeners
     resizeHandle.addEventListener("mousedown", (event) => {
       event.preventDefault();
@@ -96,6 +113,21 @@ export class DOMManager {
           itemId: item.id,
           element: element,
           startX: event.clientX,
+          side: "right",
+        });
+      }
+    });
+
+    // Left handle events
+    resizeHandleLeft.addEventListener("mousedown", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (this.eventBus) {
+        this.eventBus.emit(EVENTS.USER_RESIZE_START, {
+          itemId: item.id,
+          element: element,
+          startX: event.clientX,
+          side: "left",
         });
       }
     });
@@ -136,6 +168,27 @@ export class DOMManager {
     element.appendChild(content);
     element.appendChild(removeButton);
     element.appendChild(resizeHandle);
+    element.appendChild(resizeHandleLeft);
+
+    // Create move handle
+    const moveHandle = document.createElement("button");
+    moveHandle.className = "item-move-handle";
+    moveHandle.setAttribute("aria-label", `Move grid item ${item.internalId}`);
+    moveHandle.title = "Move";
+    moveHandle.textContent = "⋮⋮";
+    element.appendChild(moveHandle);
+
+    moveHandle.addEventListener("mousedown", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (this.eventBus) {
+        this.eventBus.emit(EVENTS.USER_DRAG_START, {
+          itemId: item.id,
+          element,
+          startX: event.clientX,
+        });
+      }
+    });
 
     // Add ARIA labels for accessibility
     element.setAttribute("role", "gridcell");
@@ -214,7 +267,7 @@ export class DOMManager {
     // Update colspan if provided
     if (properties.colspan !== undefined) {
       element.setAttribute("data-colspan", properties.colspan);
-      element.style.setProperty("--span", properties.colspan);
+  element.style.setProperty("--span", properties.colspan);
 
       // Get the internal ID from the data attribute for a clean aria-label
       const internalId = element.getAttribute("data-internal-id");
@@ -226,6 +279,17 @@ export class DOMManager {
       );
     }
 
+    // Update start placement if provided
+    if (properties.start !== undefined) {
+      element.setAttribute("data-start", properties.start);
+      element.style.setProperty("--colstart", properties.start);
+    }
+
+    // Update order if provided
+    if (properties.order !== undefined) {
+      element.style.setProperty("--order", properties.order);
+    }
+
     // Update other properties as needed
     if (properties.textContent !== undefined) {
       // Update only the content div, not the entire element
@@ -233,6 +297,64 @@ export class DOMManager {
       if (contentDiv) {
         contentDiv.textContent = properties.textContent;
       }
+    }
+  }
+
+  /**
+   * Sync CSS --order for all item elements from provided items
+   * @param {Array} items - Array of state items with id and order
+   */
+  syncItemOrders(items = []) {
+    items.forEach((it) => {
+      const el = this.gridContainer.querySelector(`[data-id="${it.id}"]`);
+      if (el && typeof it.order === "number") {
+        el.style.setProperty("--order", it.order);
+      }
+    });
+  }
+
+  // ---- Drag/drop visual helpers (stubs minimal) ----
+  showDropIndicators(validStarts = [], currentStart = 1, span = 1) {
+    // Optional: create simple vertical lines for valid starts
+    // Keep minimal to avoid style changes; can be expanded later
+  }
+
+  clearDropIndicators() {
+    // Remove any dynamically added indicators (if implemented)
+  }
+
+  createDragGhost(element) {
+    const container = this.gridContainer;
+    // Ensure container is positioned for absolute children
+    const currentPos = getComputedStyle(container).position;
+    if (!currentPos || currentPos === "static") {
+      container.style.position = "relative";
+    }
+
+    const rect = element.getBoundingClientRect();
+    const containerRect = container.getBoundingClientRect();
+
+    const ghost = document.createElement("div");
+    ghost.className = "drag-ghost"; // no .item class to avoid grid placement
+    ghost.style.left = rect.left - containerRect.left + "px";
+    ghost.style.top = rect.top - containerRect.top + "px";
+    ghost.style.width = rect.width + "px";
+    ghost.style.height = rect.height + "px";
+    container.appendChild(ghost);
+    return ghost;
+  }
+
+  updateDragGhostPosition(targetStart, span) {
+    if (!this.gridContainer) return;
+    const containerRect = this.gridContainer.getBoundingClientRect();
+    const columnWidth = containerRect.width / parseInt(getComputedStyle(this.gridContainer).getPropertyValue("--grid-columns") || this.gridContainer.style.getPropertyValue("--grid-columns") || 12);
+    const gap = parseInt(getComputedStyle(this.gridContainer).gap) || 0;
+    const left = (targetStart - 1) * columnWidth;
+    const width = span * columnWidth - gap;
+    const ghost = this.gridContainer.querySelector(".drag-ghost");
+    if (ghost) {
+      ghost.style.left = left + "px";
+      ghost.style.width = Math.max(0, width) + "px";
     }
   }
 
