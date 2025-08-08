@@ -171,9 +171,8 @@ export const Accessibility = {
           <li><kbd>A</kbd> - Add new grid cell</li>
           <li><kbd>C</kbd> - Clear all cells</li>
           <li><kbd>1</kbd> - Switch to Desktop view</li>
-          <li><kbd>2</kbd> - Switch to Small Desktop view</li>
-          <li><kbd>3</kbd> - Switch to Tablet view</li>
-          <li><kbd>4</kbd> - Switch to Mobile view</li>
+          <li><kbd>2</kbd> - Switch to Tablet view</li>
+          <li><kbd>3</kbd> - Switch to Mobile view</li>
           <li><kbd>Tab</kbd> - Navigate between elements</li>
           <li><kbd>Enter/Space</kbd> - Activate buttons</li>
           <li><kbd>?</kbd> - Toggle this help</li>

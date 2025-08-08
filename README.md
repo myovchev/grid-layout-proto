@@ -9,7 +9,7 @@ This application provides an interactive interface for creating CSS Grid layouts
 ## Features
 
 - **Interactive Grid Building**: Add and remove grid cells with automatic layout management
-- **Multi-Screen Preview**: Preview layouts across Desktop, Small Desktop, Tablet, and Mobile views
+- **Multi-Screen Preview**: Preview layouts across Desktop, Tablet, and Mobile views
 - **Accessibility First**: Comprehensive screen reader support, keyboard navigation, and WCAG compliance
 - **Modular Architecture**: Clean separation of concerns with dedicated modules for state, validation, UI, and components
 - **Responsive Design**: Automatic layout adjustments for different screen sizes
@@ -102,7 +102,6 @@ php -S localhost:8000
 - `A` - Add new grid cell
 - `C` - Clear all cells
 - `1` - Switch to Desktop view
-- `2` - Switch to Small Desktop view
 - `3` - Switch to Tablet view
 - `4` - Switch to Mobile view
 - `?` - Show keyboard shortcuts help

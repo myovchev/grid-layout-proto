@@ -20,11 +20,6 @@
   grid-column: span 1 !important;
 }
 
-/* Small desktop adjustments */
-.preview.small-desktop .container {
-  max-width: 1200px;
-}
-
 /* Desktop maintains full grid; no override here */
 .preview.desktop .container {}
 
@@ -42,13 +37,11 @@
   }
   
   /* Override preview modes on actual tablet devices */
-  .preview.desktop .container,
-  .preview.small-desktop .container {
+  .preview.desktop .container {
     --grid-columns: 2;
   }
   
-  .preview.desktop .item,
-  .preview.small-desktop .item {
+  .preview.desktop .item {
     grid-column: span 1 !important;
   }
 }
@@ -65,13 +58,11 @@
   
   /* Override all preview modes on actual mobile devices */
   .preview.desktop .container,
-  .preview.small-desktop .container,
   .preview.tablet .container {
     --grid-columns: 1;
   }
   
   .preview.desktop .item,
-  .preview.small-desktop .item,
   .preview.tablet .item {
     grid-column: span 1 !important;
   }
@@ -107,12 +98,6 @@
 /* Desktop mode - use configured columns */
 .preview.desktop .container {
   grid-template-columns: repeat(var(--grid-columns), 1fr);
-}
-
-/* Small desktop mode - use configured columns but constrained width */
-.preview.small-desktop .container {
-  grid-template-columns: repeat(var(--grid-columns), 1fr);
-  max-width: 1200px;
 }
 
 /* Tablet mode - force 2 columns regardless of item colspan */

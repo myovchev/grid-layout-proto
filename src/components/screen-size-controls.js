@@ -91,13 +91,14 @@ export class ScreenSizeControls {
       ) {
         return;
       }
-
-      const sizeMap = {
-        1: "desktop",
-        2: "small-desktop",
-        3: "tablet",
-        4: "mobile",
-      };
+      // Build from the screen sizes i + 1 -> name
+      const sizeMap = Object.entries(this.screenSizes).reduce(
+        (acc, [key], index) => {
+          acc[(index + 1)] = key; 
+          return acc;
+        },
+        {}
+      );
 
       const targetSize = sizeMap[event.key];
       if (targetSize) {
@@ -156,7 +157,7 @@ export class ScreenSizeControls {
   updateCurrentSizeLabel(size) {
     if (this.currentSizeLabel) {
       const config = this.screenSizes[size];
-      this.currentSizeLabel.textContent = config ? config.name : size;
+      this.currentSizeLabel.textContent = config ? `${config.label} (${config.width})` : size;
     }
   }
 

@@ -6,6 +6,7 @@
  */
 
 import { CONSTANTS } from "../config/constants.js";
+import { screenSizes } from "../config/screen-sizes.js";
 
 /**
  * Grid Validation and Layout Logic Class
@@ -133,7 +134,7 @@ export class GridValidator {
     };
 
     // Check if screen size is supported
-    const supportedSizes = ["desktop", "small-desktop", "tablet", "mobile"];
+    const supportedSizes = Object.keys(screenSizes);
     if (!supportedSizes.includes(newScreenSize)) {
       result.message = `Unsupported screen size: ${newScreenSize}`;
       return result;
@@ -178,7 +179,7 @@ export class GridValidator {
         // Tablet-specific validation if needed
         break;
       default:
-        // Desktop and small-desktop validation
+        // Desktop 
         break;
     }
 

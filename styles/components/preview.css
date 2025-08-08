@@ -16,11 +16,6 @@
   border-color: var(--primary-color);
 }
 
-.preview.small-desktop {
-  max-width: 1200px;
-  border-color: var(--secondary-color);
-}
-
 .preview.tablet {
   max-width: 1000px;
   border-color: var(--danger-color);
@@ -93,8 +88,7 @@
 
 /* Responsive preview adjustments */
 @media screen and (max-width: 1200px) {
-  .preview.desktop,
-  .preview.small-desktop {
+  .preview.desktop {
     max-width: 100%;
   }
 }

@@ -7,6 +7,7 @@
 
 import { gridConfig } from "../config/grid-config.js";
 import { CONSTANTS } from "../config/constants.js";
+import { screenSizes } from "../config/screen-sizes.js";
 
 /**
  * Utility functions for grid operations
@@ -231,12 +232,10 @@ export const GridUtils = {
    * @returns {string} Friendly name
    */
   getScreenSizeName(screenSize) {
-    const names = {
-      desktop: "Desktop",
-      "small-desktop": "Small Desktop",
-      tablet: "Tablet",
-      mobile: "Mobile",
-    };
+    // Build name -> label from screenSizes
+    const names = Object.fromEntries(
+      Object.entries(screenSizes).map(([key, config]) => [key, config.label])
+    );
     return names[screenSize] || screenSize;
   },
 };

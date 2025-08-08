@@ -288,12 +288,14 @@ export class EventHandlers {
    * @param {string} key - Pressed key
    */
   handleScreenSizeShortcut(key) {
-    const sizeMap = {
-      1: "desktop",
-      2: "small-desktop",
-      3: "tablet",
-      4: "mobile",
-    };
+
+    const sizeMap = Object.entries(this.screenSizes).reduce(
+      (acc, [key], index) => {
+        acc[(index + 1)] = key;
+        return acc;
+      },
+      {}
+    );
 
     const targetSize = sizeMap[key];
     if (targetSize) {
@@ -400,10 +402,6 @@ export class EventHandlers {
     // This would normally come from the screen sizes configuration
     const configs = {
       desktop: { label: "Desktop", name: "Desktop" },
-      "small-desktop": {
-        label: "Small Desktop (1200px)",
-        name: "Small Desktop",
-      },
       tablet: { label: "Tablet (1000px)", name: "Tablet" },
       mobile: { label: "Mobile (480px)", name: "Mobile" },
     };
