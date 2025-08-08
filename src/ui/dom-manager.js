@@ -331,8 +331,8 @@ export class DOMManager {
       container.style.position = "relative";
     }
 
-    const rect = element.getBoundingClientRect();
-    const containerRect = container.getBoundingClientRect();
+  const rect = element.getBoundingClientRect();
+  const containerRect = container.getBoundingClientRect();
 
     const ghost = document.createElement("div");
     ghost.className = "drag-ghost"; // no .item class to avoid grid placement
@@ -346,11 +346,15 @@ export class DOMManager {
 
   updateDragGhostPosition(targetStart, span) {
     if (!this.gridContainer) return;
-    const containerRect = this.gridContainer.getBoundingClientRect();
-    const columnWidth = containerRect.width / parseInt(getComputedStyle(this.gridContainer).getPropertyValue("--grid-columns") || this.gridContainer.style.getPropertyValue("--grid-columns") || 12);
-    const gap = parseInt(getComputedStyle(this.gridContainer).gap) || 0;
-    const left = (targetStart - 1) * columnWidth;
-    const width = span * columnWidth - gap;
+  const style = getComputedStyle(this.gridContainer);
+  const colsVar = parseInt(style.getPropertyValue("--grid-columns") || this.gridContainer.style.getPropertyValue("--grid-columns") || 12);
+  const cols = Number.isFinite(colsVar) && colsVar > 0 ? colsVar : 12;
+  const containerRect = this.gridContainer.getBoundingClientRect();
+  const gap = parseFloat(style.columnGap || style.gap) || 0;
+  // Compute track width (exclude gaps between tracks)
+  const trackWidth = (containerRect.width - gap * (cols - 1)) / cols;
+    const left = (targetStart - 1) * (trackWidth + gap);
+  const width = span * trackWidth + (span - 1) * gap;
     const ghost = this.gridContainer.querySelector(".drag-ghost");
     if (ghost) {
       ghost.style.left = left + "px";

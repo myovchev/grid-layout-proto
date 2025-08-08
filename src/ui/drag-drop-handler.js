@@ -17,12 +17,16 @@ export class GridDragDropHandler {
     this.item = null;
     this.element = null;
     this.startX = 0;
+  this.clickOffsetX = 0; // mouse position inside the item at drag start (px)
     this.dragGhost = null;
     this.validStarts = [];
     this.targetStart = null;
 
     this.gridContainer = document.getElementById("grid-container");
   this.gridOverlay = null;
+  // Cached grid metrics for accurate snapping with gaps
+  this._trackWidth = 0;
+  this._colGap = 0;
 
     this.eventBus.on(EVENTS.USER_DRAG_START, this.onDragStart.bind(this));
   }
@@ -36,6 +40,13 @@ export class GridDragDropHandler {
     this.item = item;
     this.element = element;
     this.startX = startX;
+
+  // Calculate cursor offset inside the element to preserve relative position
+  const elementRect = element.getBoundingClientRect();
+  this.clickOffsetX = startX - elementRect.left;
+
+  // Cache grid metrics (track width and column gap) for precise math
+  this.computeGridMetrics();
 
     // Valid start positions: any that can place item without overlap
     this.validStarts = this.computeValidDropStarts(item.colspan, itemId);
@@ -54,10 +65,15 @@ export class GridDragDropHandler {
 
   onPointerMove = (event) => {
     if (!this.dragging) return;
-    const targetStart = this.xToStart(event.clientX, this.item.colspan);
+  const rect = this.gridContainer.getBoundingClientRect();
+  const leftEdgeX = event.clientX - rect.left - this.clickOffsetX;
+  const step = this._trackWidth + this._colGap;
+  const targetStart = this.xToStart(event.clientX, this.item.colspan);
     this.targetStart = targetStart;
     // Move ghost to target line
-    this.domManager.updateDragGhostPosition(targetStart, this.item.colspan);
+  // Snap ghost to the computed start (keeps grid alignment) while
+  // start calculation uses the preserved click offset to avoid initial jump
+  this.domManager.updateDragGhostPosition(targetStart, this.item.colspan);
     // Preview validity and effective drop using single source of truth (validator)
     let preview = null;
     if (this.validator && typeof this.validator.previewMove === "function") {
@@ -93,12 +109,20 @@ export class GridDragDropHandler {
   }
 
   xToStart(clientX, span) {
-    const rect = this.gridContainer.getBoundingClientRect();
-    const columnWidth = rect.width / this.gridState.maxColumns;
-    const relativeX = clientX - rect.left;
-    let start = Math.floor(relativeX / columnWidth) + 1;
-    start = Math.max(1, Math.min(start, this.gridState.maxColumns - span + 1));
-    return start;
+  const rect = this.gridContainer.getBoundingClientRect();
+  // Translate the mouse X to the intended left edge of the ghost by
+  // subtracting the click offset captured on mousedown.
+  const leftEdgeX = clientX - rect.left - this.clickOffsetX;
+  // Use accurate track width with column gaps
+  const trackPlusGap = this._trackWidth + this._colGap;
+  let startIdx = Math.floor(leftEdgeX / trackPlusGap); // zero-based index
+  // Convert to 1-based grid start line
+  let start = startIdx + 1;
+  // Clamp to valid range accounting for span
+  const maxStart = this.gridState.maxColumns - span + 1;
+  if (!isFinite(start)) start = 1;
+  start = Math.max(1, Math.min(start, maxStart));
+  return start;
   }
 
   cleanup() {
@@ -112,9 +136,12 @@ export class GridDragDropHandler {
     this.item = null;
     this.element = null;
     this.startX = 0;
+  this.clickOffsetX = 0;
     this.dragGhost = null;
     this.validStarts = [];
     this.targetStart = null;
+  this._trackWidth = 0;
+  this._colGap = 0;
   }
 
   ensureOverlay() {
@@ -131,16 +158,30 @@ export class GridDragDropHandler {
     this.gridOverlay.classList.add("active");
     // Populate column indicators if empty
     if (!this.gridOverlay.childElementCount) {
-      const rect = this.gridContainer.getBoundingClientRect();
       const cols = this.gridState.maxColumns;
-      const columnWidth = rect.width / cols;
       this.gridOverlay.innerHTML = "";
+      const step = this._trackWidth + this._colGap;
       for (let i = 1; i < cols; i++) {
         const indicator = document.createElement("div");
         indicator.className = "column-indicator";
-        indicator.style.left = columnWidth * i + "px";
+        indicator.style.left = step * i + "px";
         this.gridOverlay.appendChild(indicator);
       }
     }
+  }
+
+  computeGridMetrics() {
+    const style = getComputedStyle(this.gridContainer);
+    const colsVar = parseInt(
+      style.getPropertyValue("--grid-columns") || this.gridContainer.style.getPropertyValue("--grid-columns") || this.gridState.maxColumns
+    );
+    const cols = Number.isFinite(colsVar) && colsVar > 0 ? colsVar : this.gridState.maxColumns;
+    const rect = this.gridContainer.getBoundingClientRect();
+    const colGapStr = style.columnGap || style.gap || "0px";
+    const colGap = parseFloat(colGapStr) || 0;
+    // Track width excludes gaps: (total width - total gaps) / cols
+    const trackWidth = (rect.width - colGap * (cols - 1)) / cols;
+    this._colGap = Math.max(0, trackWidth >= 0 ? colGap : 0);
+    this._trackWidth = Math.max(0, trackWidth);
   }
 }
