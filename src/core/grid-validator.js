@@ -34,8 +34,8 @@ export class GridValidator {
       return result;
     }
 
-    if (colspan > CONSTANTS.MAX_COLUMNS) {
-      result.message = `Colspan cannot exceed ${CONSTANTS.MAX_COLUMNS}`;
+    if (colspan > this.gridState.maxColumns) {
+      result.message = `Colspan cannot exceed ${this.gridState.maxColumns}`;
       return result;
     }
 
@@ -90,8 +90,8 @@ export class GridValidator {
       return result;
     }
 
-    if (newColspan > CONSTANTS.MAX_COLUMNS) {
-      result.message = `Colspan cannot exceed ${CONSTANTS.MAX_COLUMNS}`;
+    if (newColspan > this.gridState.maxColumns) {
+      result.message = `Colspan cannot exceed ${this.gridState.maxColumns}`;
       return result;
     }
 
@@ -168,7 +168,8 @@ export class GridValidator {
     switch (screenSize) {
       case "mobile":
         // On mobile, very large colspans might not be ideal
-        if (colspan > 6) {
+        // Use a soft threshold based on configuration: more than half of max columns
+  if (colspan > Math.floor(this.gridState.maxColumns / 2)) {
           result.message = "Large columns may not display well on mobile";
           // Still valid, just a warning
         }
@@ -197,7 +198,7 @@ export class GridValidator {
 
     // Check if any items might have display issues on the new screen size
     this.gridState.items.forEach((item) => {
-      if (screenSize === "mobile" && item.colspan > 6) {
+  if (screenSize === "mobile" && item.colspan > Math.floor(this.gridState.maxColumns / 2)) {
         result.warnings.push(
           `Item with ${item.colspan} columns may be too wide for mobile`
         );
@@ -232,7 +233,7 @@ export class GridValidator {
 
         if (
           item.colspan < CONSTANTS.MIN_COLSPAN ||
-          item.colspan > CONSTANTS.MAX_COLUMNS
+          item.colspan > this.gridState.maxColumns
         ) {
           result.errors.push(
             `Item ${item.id} has invalid colspan: ${item.colspan}`
@@ -263,15 +264,18 @@ export class GridValidator {
    * @returns {number} Suggested colspan value
    */
   getOptimalColspanSuggestion() {
-    const remaining = this.gridState.remainingColumns;
+  const remaining = this.gridState.remainingColumns;
 
-    if (remaining === 0) return 0;
-    if (remaining >= 12) return 3; // Suggest quarter-width for empty grid
-    if (remaining >= 6) return 3; // Suggest quarter-width
-    if (remaining >= 4) return 4; // Suggest third-width
-    if (remaining >= 3) return 3; // Suggest quarter-width
-    if (remaining >= 2) return 2; // Suggest half of remaining (or 2)
-    return 1; // Use whatever is left
+  if (remaining === 0) return 0;
+
+  // Start with the configured default, but do not exceed remaining or bounds
+  const preferred = Math.min(CONSTANTS.DEFAULT_COLSPAN, this.gridState.maxColumns);
+
+  // If enough space for preferred, use it
+  if (remaining >= preferred) return preferred;
+
+  // Otherwise, choose the largest value within [MIN_COLSPAN, remaining]
+  return Math.max(CONSTANTS.MIN_COLSPAN, Math.min(remaining, preferred));
   }
 
   /**
@@ -282,13 +286,17 @@ export class GridValidator {
   getAddCellColspan() {
     const remaining = this.gridState.remainingColumns;
 
-    if (remaining === 0) return 0;
+  if (remaining === 0) return 0;
+  if (remaining < CONSTANTS.MIN_COLSPAN) return 0;
 
     // Get the optimal suggestion first
     const optimal = this.getOptimalColspanSuggestion();
 
-    // Use the optimal size if it fits, otherwise use what's available
-    return Math.min(optimal, remaining);
+    // Clamp to configuration bounds and available space
+  return Math.max(
+      CONSTANTS.MIN_COLSPAN,
+      Math.min(optimal, remaining, this.gridState.maxColumns)
+    );
   }
 
   // ---- Phase 5: movement & start-aware resize validation ----
@@ -354,7 +362,7 @@ export class GridValidator {
   validateResizeLeft(itemId, newSpan) {
     const item = this.gridState.getItem(itemId);
     if (!item) return { valid: false, reason: "not-found" };
-    newSpan = Math.max(1, Math.min(newSpan, this.gridState.maxColumns));
+  newSpan = Math.max(CONSTANTS.MIN_COLSPAN, Math.min(newSpan, this.gridState.maxColumns));
     const currentSpan = item.colspan;
     const desiredStart = item.start + currentSpan - newSpan; // keep right edge fixed
     let clampedStart;
@@ -377,7 +385,7 @@ export class GridValidator {
   validateResizeRight(itemId, newSpan) {
     const item = this.gridState.getItem(itemId);
     if (!item) return { valid: false, reason: "not-found" };
-    newSpan = Math.max(1, Math.min(newSpan, this.gridState.maxColumns));
+  newSpan = Math.max(CONSTANTS.MIN_COLSPAN, Math.min(newSpan, this.gridState.maxColumns));
     const maxRight = this.gridState.getFreeSpaceRightOf(itemId) + item.colspan;
     const finalSpan = Math.min(newSpan, maxRight);
     const ok = this.gridState.canPlaceAt(item.start, finalSpan, itemId);

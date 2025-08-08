@@ -172,9 +172,11 @@ export class GridDragDropHandler {
 
   computeGridMetrics() {
     const style = getComputedStyle(this.gridContainer);
-    const colsVar = parseInt(
-      style.getPropertyValue("--grid-columns") || this.gridContainer.style.getPropertyValue("--grid-columns") || this.gridState.maxColumns
-    );
+    const rawCols =
+      style.getPropertyValue("--grid-columns") ||
+      this.gridContainer.style.getPropertyValue("--grid-columns") ||
+      this.gridState.maxColumns;
+    const colsVar = parseInt(rawCols);
     const cols = Number.isFinite(colsVar) && colsVar > 0 ? colsVar : this.gridState.maxColumns;
     const rect = this.gridContainer.getBoundingClientRect();
     const colGapStr = style.columnGap || style.gap || "0px";

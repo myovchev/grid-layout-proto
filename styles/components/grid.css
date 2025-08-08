@@ -2,6 +2,7 @@
 
 /* Grid container */
 .container {
+  /* Number of grid columns (set by JS at runtime) */
   --grid-columns: 12;
   display: grid;
   grid-template-columns: repeat(var(--grid-columns), 1fr);
@@ -323,6 +324,26 @@
   border-radius: 2px;
   transform: translate(-50%, -50%);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+.item-resize-handle-left::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 1px;
+  height: 15px;
+  background-color: var(--primary-color);
+  border-radius: 1px;
+  transform: translate(-50%, -50%);
+}
+.item-resize-handle-left:hover::before {
+  background-color: rgba(255, 255, 255, 1);
+  width: 4px;
+  height: 35px;
+}
+.item-resize-handle-left:hover::after {
+  width: 2px;
+  height: 18px;
 }
 .item-resize-handle-left:hover { opacity: 1; }
 .item:hover .item-resize-handle-left { opacity: 1; }

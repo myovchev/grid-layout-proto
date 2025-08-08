@@ -231,13 +231,11 @@ export class GridPrototypeApp {
       // Initialize grid state
       this.modules.gridState.currentScreenSize = CONSTANTS.DEFAULT_SCREEN_SIZE;
 
-      // Set CSS variable for total columns on the container
+      // Set CSS variables for total columns on the container
       const gridContainer = document.getElementById("grid-container");
       if (gridContainer) {
-        gridContainer.style.setProperty(
-          "--grid-columns",
-          gridConfig.totalColumns
-        );
+        const cols = String(gridConfig.totalColumns);
+        gridContainer.style.setProperty("--grid-columns", cols);
       }
 
       // Update initial status

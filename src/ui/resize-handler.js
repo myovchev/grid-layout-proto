@@ -7,6 +7,7 @@
 
 import { EVENTS } from "../core/event-bus.js";
 import { gridConfig } from "../config/grid-config.js";
+import { CONSTANTS } from "../config/constants.js";
 
 /**
  * Grid Resize Handler Class
@@ -122,8 +123,8 @@ export class GridResizeHandler {
 
     let previewColspan = this.startColspan;
   if (this.side === "right") {
-      const columnsChange = Math.round(deltaX / columnWidth);
-      const desired = Math.max(1, Math.min(this.startColspan + columnsChange, this.gridState.maxColumns));
+  const columnsChange = Math.round(deltaX / columnWidth);
+  const desired = Math.max(CONSTANTS.MIN_COLSPAN, Math.min(this.startColspan + columnsChange, this.gridState.maxColumns));
       // Snapshot entire state, simulate, then restore
       const snapshot = this.gridState.exportState();
       const result = this.gridState.resizeRight(this.currentItem.id, desired);
@@ -133,8 +134,8 @@ export class GridResizeHandler {
       this.updateResizeGhost(previewColspan);
       this.updateGridOverlay(previewColspan);
     } else {
-      const columnsChange = Math.round(-deltaX / columnWidth); // drag left increases span
-      const desiredSpan = Math.max(1, Math.min(this.startColspan + columnsChange, this.gridState.maxColumns));
+  const columnsChange = Math.round(-deltaX / columnWidth); // drag left increases span
+  const desiredSpan = Math.max(CONSTANTS.MIN_COLSPAN, Math.min(this.startColspan + columnsChange, this.gridState.maxColumns));
       // Snapshot entire state, simulate, then restore
       const snapshot = this.gridState.exportState();
       const { finalSpan, finalStart } = this.gridState.resizeLeft(this.currentItem.id, desiredSpan);
@@ -165,8 +166,8 @@ export class GridResizeHandler {
     let newStart = this.currentItem.start;
     let changeList = [];
     if (this.side === "right") {
-      const columnsChange = Math.round(deltaX / columnWidth);
-      const desired = Math.max(1, Math.min(this.startColspan + columnsChange, this.gridState.maxColumns));
+  const columnsChange = Math.round(deltaX / columnWidth);
+  const desired = Math.max(CONSTANTS.MIN_COLSPAN, Math.min(this.startColspan + columnsChange, this.gridState.maxColumns));
       const result = this.gridState.resizeRight(this.currentItem.id, desired);
       finalColspan = result.finalSpan;
       changeList = result.changes || [];
@@ -175,8 +176,8 @@ export class GridResizeHandler {
         this.domManager.updateGridItemElement(ch.id, { start: ch.start, colspan: ch.colspan });
       });
     } else {
-      const columnsChange = Math.round(-deltaX / columnWidth);
-      const desiredSpan = Math.max(1, Math.min(this.startColspan + columnsChange, this.gridState.maxColumns));
+  const columnsChange = Math.round(-deltaX / columnWidth);
+  const desiredSpan = Math.max(CONSTANTS.MIN_COLSPAN, Math.min(this.startColspan + columnsChange, this.gridState.maxColumns));
       const result = this.gridState.resizeLeft(this.currentItem.id, desiredSpan);
       finalColspan = result.finalSpan;
       newStart = result.finalStart;

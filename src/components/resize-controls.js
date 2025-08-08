@@ -6,6 +6,7 @@
  */
 
 import { EVENTS } from "../core/event-bus.js";
+import { CONSTANTS } from "../config/constants.js";
 
 /**
  * Grid Item Resize Controls Class
@@ -96,7 +97,7 @@ export class GridItemResizeControls {
                 id="colspan-input-${item.id}"
                 class="resize-input" 
                 value="${item.colspan}" 
-                min="1" 
+                min="${CONSTANTS.MIN_COLSPAN}" 
                 max="${this.gridState.maxColumns}"
               >
             </div>
@@ -226,7 +227,7 @@ export class GridItemResizeControls {
    * @param {number} newColspan - New column span value
    */
   applyResize(item, newColspan) {
-    if (isNaN(newColspan) || newColspan < 1) {
+  if (isNaN(newColspan) || newColspan < CONSTANTS.MIN_COLSPAN) {
       console.warn("Invalid colspan value:", newColspan);
       return;
     }

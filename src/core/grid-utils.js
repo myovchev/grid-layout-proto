@@ -27,12 +27,10 @@ export const GridUtils = {
    * @returns {number} Suggested colspan value
    */
   getOptimalColspan(remainingColumns) {
-    if (remainingColumns === 0) return 0;
-    if (remainingColumns >= 6) return 6; // Half-width
-    if (remainingColumns >= 4) return 4; // Third-width
-    if (remainingColumns >= 3) return 3; // Quarter-width
-    if (remainingColumns >= 2) return 2; // Sixth-width
-    return 1; // Single column
+  if (remainingColumns === 0) return 0;
+  const preferred = Math.min(CONSTANTS.DEFAULT_COLSPAN, gridConfig.totalColumns);
+  if (remainingColumns >= preferred) return preferred;
+  return Math.max(CONSTANTS.MIN_COLSPAN, Math.min(remainingColumns, preferred));
   },
 
   /**
@@ -49,7 +47,7 @@ export const GridUtils = {
    * @param {number} totalColumns - Total available columns
    * @returns {number} Utilization percentage (0-100)
    */
-  calculateUtilization(usedColumns, totalColumns = CONSTANTS.MAX_COLUMNS) {
+  calculateUtilization(usedColumns, totalColumns = gridConfig.totalColumns) {
     if (totalColumns === 0) return 0;
     return Math.round((usedColumns / totalColumns) * 100);
   },
@@ -61,7 +59,7 @@ export const GridUtils = {
    */
   getGridStatistics(items) {
     const usedColumns = this.calculateUsedColumns(items);
-    const totalColumns = CONSTANTS.MAX_COLUMNS;
+  const totalColumns = gridConfig.totalColumns;
     const remainingColumns = totalColumns - usedColumns;
 
     return {
@@ -180,7 +178,7 @@ export const GridUtils = {
       typeof item.id === "string" &&
       typeof item.colspan === "number" &&
       item.colspan >= CONSTANTS.MIN_COLSPAN &&
-      item.colspan <= CONSTANTS.MAX_COLUMNS &&
+  item.colspan <= gridConfig.totalColumns &&
       typeof item.order === "number" &&
       typeof item.position === "number"
     );
@@ -207,13 +205,13 @@ export const GridUtils = {
     return {
       spaceUtilization: stats.utilization,
       itemDistribution: {
-        small: items.filter((item) => item.colspan <= 2).length,
-        medium: items.filter((item) => item.colspan > 2 && item.colspan <= 6)
+        small: items.filter((item) => item.colspan <= Math.max(CONSTANTS.MIN_COLSPAN * 2, 2)).length,
+        medium: items.filter((item) => item.colspan > Math.max(CONSTANTS.MIN_COLSPAN * 2, 2) && item.colspan <= Math.floor(gridConfig.totalColumns / 2))
           .length,
-        large: items.filter((item) => item.colspan > 6).length,
+        large: items.filter((item) => item.colspan > Math.floor(gridConfig.totalColumns / 2)).length,
       },
       averageItemSize: stats.averageColspan,
-      layoutDensity: stats.totalItems / CONSTANTS.MAX_COLUMNS,
+      layoutDensity: stats.totalItems / gridConfig.totalColumns,
     };
   },
 

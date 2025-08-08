@@ -25,6 +25,7 @@
   --border-dashed: #adb5bd;
   
   /* Grid */
+  /* Global default; container overrides per instance */
   --grid-columns: 12;
   --grid-gap: 3px;
   --grid-background: #dddddd;

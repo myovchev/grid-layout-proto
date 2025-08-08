@@ -9,8 +9,11 @@
  * Main grid configuration object
  * @type {Object}
  */
+import { CONSTANTS } from "./constants.js";
+
 export const gridConfig = {
-  totalColumns: 12, // Must be even number
+  // Source of truth comes from app constants
+  totalColumns: CONSTANTS.MAX_COLUMNS,
 
   /**
    * Generate a random string ID for grid items
@@ -25,6 +28,7 @@ export const gridConfig = {
    * @returns {boolean} True if configuration is valid
    */
   isValid() {
-    return this.totalColumns > 0 && this.totalColumns % 2 === 0;
+    // Allow any positive integer number of columns
+    return Number.isInteger(this.totalColumns) && this.totalColumns > 0;
   },
 };

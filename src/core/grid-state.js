@@ -6,6 +6,7 @@
  */
 
 import { gridConfig } from "../config/grid-config.js";
+import { CONSTANTS } from "../config/constants.js";
 
 /**
  * Enhanced Grid State Management Class
@@ -55,7 +56,7 @@ export class GridState {
    * @returns {Object} The created item
    * @throws {Error} If item cannot be added
    */
-  addItem(colspan = 1) {
+  addItem(colspan = CONSTANTS.DEFAULT_COLSPAN) {
     if (!this.canAddItem(colspan)) {
       throw new Error(
         `Cannot add item with colspan ${colspan}: insufficient space`
@@ -138,8 +139,8 @@ export class GridState {
         );
       }
 
-      if (newColspan < 1) {
-        throw new Error("Colspan must be at least 1");
+      if (newColspan < CONSTANTS.MIN_COLSPAN) {
+        throw new Error(`Colspan must be at least ${CONSTANTS.MIN_COLSPAN}`);
       }
 
       if (newColspan > this.maxColumns) {
@@ -252,10 +253,10 @@ export class GridState {
    * @param {number} colspan - Number of columns the item would span
    * @returns {boolean} True if item can be added
    */
-  canAddItem(colspan = 1) {
+  canAddItem(colspan = CONSTANTS.DEFAULT_COLSPAN) {
     return (
       colspan <= this.remainingColumns &&
-      colspan >= 1 &&
+      colspan >= CONSTANTS.MIN_COLSPAN &&
       colspan <= this.maxColumns
     );
   }
@@ -383,7 +384,7 @@ export class GridState {
    * Check if an item can be placed at start with span; optionally exclude an existing id
    */
   canPlaceAt(start, span, excludeId) {
-    if (start < 1 || start + span - 1 > this.maxColumns) return false;
+  if (start < 1 || start + span - 1 > this.maxColumns) return false;
     const intervals = this.getIntervals(excludeId);
     const s = start;
     const e = start + span - 1;
@@ -624,7 +625,7 @@ export class GridState {
   resizeLeft(id, newSpan) {
     const item = this.getItem(id);
     if (!item) throw new Error(`Item ${id} not found`);
-    newSpan = Math.max(1, Math.min(newSpan, this.maxColumns));
+  newSpan = Math.max(CONSTANTS.MIN_COLSPAN, Math.min(newSpan, this.maxColumns));
     const currentSpan = item.colspan;
 
     // If shrinking, no cascade needed; just adjust start to keep right edge fixed
@@ -670,7 +671,7 @@ export class GridState {
   resizeRight(id, newSpan) {
     const item = this.getItem(id);
     if (!item) throw new Error(`Item ${id} not found`);
-    newSpan = Math.max(1, Math.min(newSpan, this.maxColumns));
+  newSpan = Math.max(CONSTANTS.MIN_COLSPAN, Math.min(newSpan, this.maxColumns));
     const currentSpan = item.colspan;
 
     // Shrinking: trivial

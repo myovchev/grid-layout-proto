@@ -25,10 +25,8 @@
   max-width: 1200px;
 }
 
-/* Desktop maintains full grid */
-.preview.desktop .container {
-  --grid-columns: 12;
-}
+/* Desktop maintains full grid; no override here */
+.preview.desktop .container {}
 
 /* Real responsive fallbacks for actual device screen sizes */
 /* These kick in when the actual viewport matches these sizes */
@@ -106,14 +104,14 @@
 
 /* Grid behavior in each screen size mode */
 
-/* Desktop mode - full 12 column grid */
+/* Desktop mode - use configured columns */
 .preview.desktop .container {
-  grid-template-columns: repeat(12, 1fr);
+  grid-template-columns: repeat(var(--grid-columns), 1fr);
 }
 
-/* Small desktop mode - still 12 columns but constrained width */
+/* Small desktop mode - use configured columns but constrained width */
 .preview.small-desktop .container {
-  grid-template-columns: repeat(12, 1fr);
+  grid-template-columns: repeat(var(--grid-columns), 1fr);
   max-width: 1200px;
 }
 
@@ -166,7 +164,7 @@
 
 /* Accessibility improvements for screen size changes */
 .preview[aria-label*="Desktop"] .container {
-  --grid-columns: 12;
+  /* No forced override */
 }
 
 .preview[aria-label*="Tablet"] .container {

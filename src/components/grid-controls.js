@@ -125,8 +125,9 @@ export class GridControls {
   updateAddCellButton(gridState, validator) {
     if (!this.addCellBtn) return;
 
-    const canAdd = gridState.remainingColumns > 0;
     const addColspan = validator.getAddCellColspan();
+  const canAdd = addColspan >= CONSTANTS.MIN_COLSPAN;
+  const isFull = gridState.remainingColumns === 0;
 
     // Update button state
     this.addCellBtn.disabled = !canAdd;
@@ -134,7 +135,9 @@ export class GridControls {
     // Update button text based on actual colspan that will be added
     const btnText = canAdd
       ? `Add Cell (${addColspan} col${addColspan > 1 ? "s" : ""})`
-      : "Grid Full";
+      : isFull
+      ? "Grid Full"
+      : "Insufficient space";
 
     // Update text while preserving icon
     const icon = this.addCellBtn.querySelector(".btn-icon");
@@ -149,15 +152,17 @@ export class GridControls {
     // Update ARIA label
     const ariaLabel = canAdd
       ? `${CONSTANTS.ARIA_LABELS.ADD_CELL}. Will add ${addColspan} column cell`
-      : "Cannot add cell: grid is full";
+      : isFull
+      ? "Cannot add cell: grid is full"
+      : `Cannot add cell: need at least ${CONSTANTS.MIN_COLSPAN} column${CONSTANTS.MIN_COLSPAN > 1 ? "s" : ""} free`;
     this.addCellBtn.setAttribute("aria-label", ariaLabel);
 
     // Update title attribute for hover tooltip
     this.addCellBtn.title = canAdd
-      ? `Add a new grid cell spanning ${addColspan} column${
-          addColspan > 1 ? "s" : ""
-        }`
-      : "Cannot add cell: no remaining space in grid";
+      ? `Add a new grid cell spanning ${addColspan} column${addColspan > 1 ? "s" : ""}`
+      : isFull
+      ? "Cannot add cell: no remaining space in grid"
+      : `Cannot add cell: at least ${CONSTANTS.MIN_COLSPAN} columns are required`;
   }
 
   /**

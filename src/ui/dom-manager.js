@@ -6,6 +6,7 @@
  */
 
 import { CONSTANTS } from "../config/constants.js";
+import { gridConfig } from "../config/grid-config.js";
 import { EVENTS } from "../core/event-bus.js";
 
 /**
@@ -347,8 +348,12 @@ export class DOMManager {
   updateDragGhostPosition(targetStart, span) {
     if (!this.gridContainer) return;
   const style = getComputedStyle(this.gridContainer);
-  const colsVar = parseInt(style.getPropertyValue("--grid-columns") || this.gridContainer.style.getPropertyValue("--grid-columns") || 12);
-  const cols = Number.isFinite(colsVar) && colsVar > 0 ? colsVar : 12;
+  const rawCols =
+    style.getPropertyValue("--grid-columns") ||
+    this.gridContainer.style.getPropertyValue("--grid-columns") ||
+    String(gridConfig.totalColumns);
+  const colsVar = parseInt(rawCols);
+  const cols = Number.isFinite(colsVar) && colsVar > 0 ? colsVar : gridConfig.totalColumns;
   const containerRect = this.gridContainer.getBoundingClientRect();
   const gap = parseFloat(style.columnGap || style.gap) || 0;
   // Compute track width (exclude gaps between tracks)
@@ -457,8 +462,8 @@ export class DOMManager {
     // Update preview wrapper class
     this.preview.className = `preview ${screenSize}`;
 
-    // Update CSS variables based on screen size
-    this.updateGridColumns(screenSize);
+  // Update CSS variables based on screen size
+  this.updateGridColumns(screenSize);
   }
 
   /**
@@ -467,14 +472,12 @@ export class DOMManager {
    */
   updateGridColumns(screenSize) {
     if (screenSize === "tablet") {
-      this.gridContainer.style.setProperty("--grid-columns", "2");
+  this.gridContainer.style.setProperty("--grid-columns", "2");
     } else if (screenSize === "mobile") {
-      this.gridContainer.style.setProperty("--grid-columns", "1");
+  this.gridContainer.style.setProperty("--grid-columns", "1");
     } else {
-      this.gridContainer.style.setProperty(
-        "--grid-columns",
-        CONSTANTS.MAX_COLUMNS
-      );
+  const cols = String(gridConfig.totalColumns);
+  this.gridContainer.style.setProperty("--grid-columns", cols);
     }
   }
 

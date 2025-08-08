@@ -6,6 +6,8 @@
  */
 
 import { GridUtils } from "../core/grid-utils.js";
+import { gridConfig } from "../config/grid-config.js";
+import { CONSTANTS } from "../config/constants.js";
 
 /**
  * Status display logic
@@ -20,6 +22,7 @@ export class GridStatus {
     this.columnsRemainingCount = document.getElementById(
       "columns-remaining-count"
     );
+  this.columnsTotalCount = document.getElementById("columns-total-count");
     this.gridStatusContainer = document.querySelector(".grid-status");
 
     // Track previous values for change detection
@@ -39,6 +42,18 @@ export class GridStatus {
     if (!this.columnsRemainingCount) {
       throw new Error("Columns remaining count element not found in DOM");
     }
+    if (!this.columnsTotalCount) {
+      // Optional element; create it if missing to avoid stale hardcoded label
+      const usedSpan = this.columnsUsedCount;
+      if (usedSpan && usedSpan.parentElement) {
+        const totalSpan = document.createElement("span");
+        totalSpan.id = "columns-total-count";
+        totalSpan.textContent = String(this.gridState.maxColumns);
+        // Insert after used counter within the label
+        usedSpan.insertAdjacentElement("afterend", totalSpan);
+      }
+      this.columnsTotalCount = document.getElementById("columns-total-count");
+    }
   }
 
   /**
@@ -46,6 +61,11 @@ export class GridStatus {
    */
   update() {
     const stats = this.getCurrentStats();
+
+    // Ensure the total placeholder is populated even before animations
+    if (this.columnsTotalCount && !this.columnsTotalCount.textContent) {
+      this.columnsTotalCount.textContent = String(stats.totalColumns);
+    }
 
     // Update basic counters
     this.updateCounters(
@@ -94,6 +114,10 @@ export class GridStatus {
       this.animateValueChange(this.columnsRemainingCount, remaining);
     }
 
+    if (this.columnsTotalCount && parseInt(this.columnsTotalCount.textContent) !== total) {
+      this.columnsTotalCount.textContent = String(total);
+    }
+
     // Update ARIA live region
     this.updateAriaLiveRegion(used, remaining, total);
   }
@@ -110,8 +134,9 @@ export class GridStatus {
       // Add visual feedback for changes
       element.classList.add("value-changing");
 
-      // Simple counter animation for small changes
-      if (Math.abs(newValue - currentValue) <= 3) {
+  // Simple counter animation for small changes (scaled by default colspan)
+  const smallStep = Math.max(1, CONSTANTS.DEFAULT_COLSPAN);
+  if (Math.abs(newValue - currentValue) <= smallStep) {
         this.animateCounter(element, currentValue, newValue);
       } else {
         element.textContent = newValue;
@@ -272,11 +297,11 @@ export class GridStatus {
         utilization: `${stats.utilization}%`,
       },
       distribution: {
-        smallItems: items.filter((item) => item.colspan <= 2).length,
+        smallItems: items.filter((item) => item.colspan <= Math.max(CONSTANTS.MIN_COLSPAN * 2, 2)).length,
         mediumItems: items.filter(
-          (item) => item.colspan > 2 && item.colspan <= 6
+          (item) => item.colspan > Math.max(CONSTANTS.MIN_COLSPAN * 2, 2) && item.colspan <= Math.floor(gridConfig.totalColumns / 2)
         ).length,
-        largeItems: items.filter((item) => item.colspan > 6).length,
+        largeItems: items.filter((item) => item.colspan > Math.floor(gridConfig.totalColumns / 2)).length,
       },
       efficiency: stats.efficiency,
       recommendations: this.getRecommendations(stats),
@@ -291,13 +316,14 @@ export class GridStatus {
   getRecommendations(stats) {
     const recommendations = [];
 
-    if (stats.remainingColumns > 6) {
+  if (stats.remainingColumns > Math.floor(gridConfig.totalColumns / 2)) {
       recommendations.push(
         "Consider adding larger items to use remaining space efficiently"
       );
     }
 
-    if (stats.remainingColumns > 0 && stats.remainingColumns < 3) {
+  const smallSpaceThreshold = Math.max(CONSTANTS.MIN_COLSPAN * 3, 3);
+  if (stats.remainingColumns > 0 && stats.remainingColumns < smallSpaceThreshold) {
       recommendations.push(
         "Limited space remaining - consider small items or resize existing ones"
       );
@@ -366,9 +392,11 @@ export class GridStatus {
     return {
       hasUsedCountElement: !!this.columnsUsedCount,
       hasRemainingCountElement: !!this.columnsRemainingCount,
+  hasTotalCountElement: !!this.columnsTotalCount,
       hasStatusContainer: !!this.gridStatusContainer,
       currentDisplayedUsed: this.columnsUsedCount?.textContent,
       currentDisplayedRemaining: this.columnsRemainingCount?.textContent,
+  currentDisplayedTotal: this.columnsTotalCount?.textContent,
       hasPreviousStats: !!this.previousStats,
     };
   }
