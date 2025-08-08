@@ -40,13 +40,13 @@ export class GridValidator {
       return result;
     }
 
-    // Check if there's enough space
-    if (colspan > this.gridState.remainingColumns) {
-      result.message = `Not enough space. Need ${colspan} columns, only ${this.gridState.remainingColumns} available.`;
-
-      // Suggest optimal colspan
-      if (this.gridState.remainingColumns > 0) {
-        result.suggestion = `Try ${this.gridState.remainingColumns} columns instead.`;
+    // Check if there's enough space in ANY row (multi-row aware)
+    if (!this.gridState.canAddItem(colspan)) {
+      result.message = `No row has enough space for ${colspan} column${colspan > 1 ? "s" : ""}.`;
+      // Suggest a span that fits somewhere if possible
+      const suggestion = this.getAddCellColspan();
+      if (suggestion && suggestion >= CONSTANTS.MIN_COLSPAN && suggestion !== colspan) {
+        result.suggestion = `Try ${suggestion} column${suggestion > 1 ? "s" : ""} instead.`;
       }
       return result;
     }
@@ -285,19 +285,22 @@ export class GridValidator {
    * @returns {number} Colspan value to use for new cell
    */
   getAddCellColspan() {
-    const remaining = this.gridState.remainingColumns;
-
-  if (remaining === 0) return 0;
-  if (remaining < CONSTANTS.MIN_COLSPAN) return 0;
-
-    // Get the optimal suggestion first
-    const optimal = this.getOptimalColspanSuggestion();
-
-    // Clamp to configuration bounds and available space
-  return Math.max(
-      CONSTANTS.MIN_COLSPAN,
-      Math.min(optimal, remaining, this.gridState.maxColumns)
-    );
+    // Prefer configured default, but ensure it fits in some row.
+    const maxCols = this.gridState.maxColumns;
+    const preferred = Math.min(CONSTANTS.DEFAULT_COLSPAN, maxCols);
+    // Try preferred first, then decrease to min; as a fallback, try increasing up to max if no smaller fits
+    const rows = Math.max(1, this.gridState.totalRows || 1);
+    const fitsSpan = (span) => {
+      if (span < CONSTANTS.MIN_COLSPAN || span > maxCols) return false;
+      for (let r = 1; r <= rows; r++) {
+        const gaps = this.gridState.getFreeGaps(undefined, r);
+        if (gaps.some((g) => g.size >= span)) return true;
+      }
+      return false;
+    };
+    for (let s = preferred; s >= CONSTANTS.MIN_COLSPAN; s--) if (fitsSpan(s)) return s;
+    for (let s = preferred + 1; s <= maxCols; s++) if (fitsSpan(s)) return s;
+    return 0;
   }
 
   // ---- Phase 5: movement & start-aware resize validation ----
@@ -315,11 +318,12 @@ export class GridValidator {
     const span = item.colspan;
     const clamped = Math.max(1, Math.min(targetStart, this.gridState.maxColumns - span + 1));
   const originalStart = item.start;
+  const row = item.rowstart ?? 1;
 
     const snapshot = this.gridState.exportState();
     try {
       // Fast path: can place absolutely (including current footprint)
-      if (this.gridState.canPlaceAt(clamped, span, itemId)) {
+      if (this.gridState.canPlaceAt(clamped, span, itemId, row, item.rowspan ?? 1)) {
         return { valid: true, finalStart: clamped, mode: "absolute", reflow: false, changes: clamped !== originalStart ? [{ id: itemId, start: clamped, colspan: span, oldStart: originalStart }] : [] };
       }
       // Try with reflow/insert semantics; underlying state logic handles direction
@@ -347,7 +351,7 @@ export class GridValidator {
     if (!item) return { valid: false, adjustedStart: null, reason: "not-found" };
     const span = item.colspan;
     const clamped = Math.max(1, Math.min(targetStart, this.gridState.maxColumns - span + 1));
-    if (this.gridState.canPlaceAt(clamped, span, itemId)) {
+  if (this.gridState.canPlaceAt(clamped, span, itemId, item.rowstart ?? 1, item.rowspan ?? 1)) {
       return { valid: true, adjustedStart: clamped };
     }
     // Try reflow-right feasibility (lightweight check)
@@ -358,6 +362,35 @@ export class GridValidator {
   this.gridState.importState(snapshot);
   if (moved) return { valid: true, adjustedStart: clamped, reason: "reflow-required" };
     return { valid: false, adjustedStart: null, reason: "collision" };
+  }
+
+  /**
+   * Preview a 2D move (row + start) without mutating state.
+   * @param {string} itemId
+   * @param {number} targetRow
+   * @param {number} targetStart
+   */
+  previewMove2D(itemId, targetRow, targetStart) {
+    const item = this.gridState.getItem(itemId);
+    if (!item) return { valid: false };
+    const row = Math.max(1, Math.min(targetRow || (item.rowstart ?? 1), this.gridState.totalRows || 1));
+    const span = item.colspan;
+    const clampedStart = Math.max(1, Math.min(targetStart, this.gridState.maxColumns - span + 1));
+    const snapshot = this.gridState.exportState();
+    try {
+      if (this.gridState.canPlaceAt(clampedStart, span, itemId, row, item.rowspan ?? 1)) {
+        return { valid: true, finalStart: clampedStart, finalRow: row, mode: "absolute" };
+      }
+      const savedRow = item.rowstart;
+      item.rowstart = row;
+      const res = this.gridState.moveItemToStart(itemId, clampedStart, "insert-after");
+      const moved = !!(res && res.moved);
+      const finalStart = moved ? (this.gridState.getItem(itemId)?.start ?? clampedStart) : null;
+      const changes = moved ? res.changes || [] : [];
+      return { valid: moved, finalStart, finalRow: row, mode: moved ? "insert-after" : null, changes };
+    } finally {
+      this.gridState.importState(snapshot);
+    }
   }
 
   validateResizeLeft(itemId, newSpan) {
@@ -379,7 +412,7 @@ export class GridValidator {
       clampedStart = Math.max(minAllowed, Math.min(desiredStart, maxAllowed));
     }
     const finalSpan = currentSpan + (item.start - clampedStart);
-    const ok = this.gridState.canPlaceAt(clampedStart, finalSpan, itemId);
+  const ok = this.gridState.canPlaceAt(clampedStart, finalSpan, itemId, item.rowstart ?? 1, item.rowspan ?? 1);
     return { valid: ok, finalStart: clampedStart, finalSpan };
   }
 
@@ -389,7 +422,7 @@ export class GridValidator {
   newSpan = Math.max(CONSTANTS.MIN_COLSPAN, Math.min(newSpan, this.gridState.maxColumns));
     const maxRight = this.gridState.getFreeSpaceRightOf(itemId) + item.colspan;
     const finalSpan = Math.min(newSpan, maxRight);
-    const ok = this.gridState.canPlaceAt(item.start, finalSpan, itemId);
+  const ok = this.gridState.canPlaceAt(item.start, finalSpan, itemId, item.rowstart ?? 1, item.rowspan ?? 1);
     return { valid: ok, finalStart: item.start, finalSpan };
   }
 

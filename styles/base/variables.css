@@ -28,7 +28,9 @@
   /* Global default; container overrides per instance */
   --grid-columns: 12;
   --grid-gap: 3px;
-  --grid-background: #dddddd;
+  --grid-background: #333333;
+  /* Minimum visual height for grid rows (empty rows are visible) */
+  --grid-row-min-height: 200px;
   
   /* Spacing */
   --spacing-xs: 4px;

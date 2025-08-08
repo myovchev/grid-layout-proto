@@ -66,6 +66,13 @@ export class DOMManager {
       element.setAttribute("data-start", item.start);
       element.style.setProperty("--colstart", item.start);
     }
+    // Multi-row defaults and attributes
+    const rowstart = item.rowstart ?? 1;
+    const rowspan = item.rowspan ?? 1;
+    element.setAttribute("data-rowstart", rowstart);
+    element.setAttribute("data-rowspan", rowspan);
+    element.style.setProperty("--rowstart", rowstart);
+    element.style.setProperty("--rowspan", rowspan);
 
     // Set CSS variable for column span
     element.style.setProperty("--span", item.colspan);
@@ -94,7 +101,7 @@ export class DOMManager {
     );
     resizeHandle.title = `Resize item ${item.internalId}`;
 
-    // Create left resize handle
+  // Create left resize handle
     const resizeHandleLeft = document.createElement("button");
     resizeHandleLeft.className = "item-resize-handle-left";
     resizeHandleLeft.setAttribute(
@@ -102,6 +109,23 @@ export class DOMManager {
       `Resize left for grid item ${item.internalId}`
     );
     resizeHandleLeft.title = `Resize left ${item.internalId}`;
+
+    // Create top and bottom resize handles (vertical)
+    const resizeHandleTop = document.createElement("button");
+    resizeHandleTop.className = "item-resize-handle-top";
+    resizeHandleTop.setAttribute(
+      "aria-label",
+      `Resize up for grid item ${item.internalId}`
+    );
+    resizeHandleTop.title = `Resize up ${item.internalId}`;
+
+    const resizeHandleBottom = document.createElement("button");
+    resizeHandleBottom.className = "item-resize-handle-bottom";
+    resizeHandleBottom.setAttribute(
+      "aria-label",
+      `Resize down for grid item ${item.internalId}`
+    );
+    resizeHandleBottom.title = `Resize down ${item.internalId}`;
 
     // Add resize handle event listeners
     resizeHandle.addEventListener("mousedown", (event) => {
@@ -129,6 +153,34 @@ export class DOMManager {
           element: element,
           startX: event.clientX,
           side: "left",
+        });
+      }
+    });
+
+    // Vertical handles events
+    resizeHandleTop.addEventListener("mousedown", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (this.eventBus) {
+        this.eventBus.emit(EVENTS.USER_RESIZE_START, {
+          itemId: item.id,
+          element: element,
+          startY: event.clientY,
+          axis: "y",
+          side: "top",
+        });
+      }
+    });
+    resizeHandleBottom.addEventListener("mousedown", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (this.eventBus) {
+        this.eventBus.emit(EVENTS.USER_RESIZE_START, {
+          itemId: item.id,
+          element: element,
+          startY: event.clientY,
+          axis: "y",
+          side: "bottom",
         });
       }
     });
@@ -165,11 +217,18 @@ export class DOMManager {
       }
     });
 
-    // Append content, remove button, and resize handle
+  // Append content, remove button, and resize handles
     element.appendChild(content);
     element.appendChild(removeButton);
     element.appendChild(resizeHandle);
-    element.appendChild(resizeHandleLeft);
+  element.appendChild(resizeHandleLeft);
+  // Vertical handles (Phase 6)
+  // Append vertical handles once
+  element.appendChild(resizeHandleTop);
+  element.appendChild(resizeHandleBottom);
+
+  // Ensure initial visibility of vertical resize handles reflects current row boundaries
+  this.updateResizeHandleVisibility(element);
 
     // Create move handle
     const moveHandle = document.createElement("button");
@@ -187,6 +246,7 @@ export class DOMManager {
           itemId: item.id,
           element,
           startX: event.clientX,
+          startY: event.clientY,
         });
       }
     });
@@ -195,7 +255,7 @@ export class DOMManager {
     element.setAttribute("role", "gridcell");
     element.setAttribute(
       "aria-label",
-      `Grid item ${item.internalId}, spans ${item.colspan} columns`
+      `Grid item ${item.internalId}, row ${rowstart}, spans ${item.colspan} cols × ${rowspan} rows`
     );
     element.setAttribute("tabindex", "0");
 
@@ -272,12 +332,12 @@ export class DOMManager {
 
       // Get the internal ID from the data attribute for a clean aria-label
       const internalId = element.getAttribute("data-internal-id");
-      element.setAttribute(
-        "aria-label",
-        `Grid item ${internalId}, spans ${properties.colspan} column${
-          properties.colspan > 1 ? "s" : ""
-        }`
-      );
+        const rstart = parseInt(element.getAttribute("data-rowstart") || "1");
+        const rspan = parseInt(element.getAttribute("data-rowspan") || "1");
+        element.setAttribute(
+          "aria-label",
+          `Grid item ${internalId}, row ${rstart}, spans ${properties.colspan} cols × ${rspan} rows`
+        );
     }
 
     // Update start placement if provided
@@ -289,6 +349,43 @@ export class DOMManager {
     // Update order if provided
     if (properties.order !== undefined) {
       element.style.setProperty("--order", properties.order);
+    }
+
+    // Update row placement if provided
+    if (properties.rowstart !== undefined) {
+      element.setAttribute("data-rowstart", properties.rowstart);
+      element.style.setProperty("--rowstart", properties.rowstart);
+    }
+    if (properties.rowspan !== undefined) {
+      element.setAttribute("data-rowspan", properties.rowspan);
+      element.style.setProperty("--rowspan", properties.rowspan);
+    }
+
+    // Recompute vertical handle visibility when row placement changes
+    if (properties.rowstart !== undefined || properties.rowspan !== undefined) {
+      this.updateResizeHandleVisibility(element);
+    }
+
+    // Refresh ARIA label if any of the relevant properties changed
+    if (
+      properties.colspan !== undefined ||
+      properties.rowstart !== undefined ||
+      properties.rowspan !== undefined
+    ) {
+      const internalId = element.getAttribute("data-internal-id");
+      const rstart = parseInt(
+        (properties.rowstart ?? element.getAttribute("data-rowstart")) || "1"
+      );
+      const rspan = parseInt(
+        (properties.rowspan ?? element.getAttribute("data-rowspan")) || "1"
+      );
+      const cspan = parseInt(
+        (properties.colspan ?? element.getAttribute("data-colspan")) || "1"
+      );
+      element.setAttribute(
+        "aria-label",
+        `Grid item ${internalId}, row ${rstart}, spans ${cspan} cols × ${rspan} rows`
+      );
     }
 
     // Update other properties as needed
@@ -363,6 +460,37 @@ export class DOMManager {
     const ghost = this.gridContainer.querySelector(".drag-ghost");
     if (ghost) {
       ghost.style.left = left + "px";
+      ghost.style.width = Math.max(0, width) + "px";
+    }
+  }
+
+  /**
+   * Update drag ghost position in 2D (row and column)
+   * @param {number} targetRow - 1-based row index
+   * @param {number} targetStart - 1-based column start
+   * @param {number} span - column span
+   */
+  updateDragGhostPosition2D(targetRow, targetStart, span) {
+    if (!this.gridContainer) return;
+    const style = getComputedStyle(this.gridContainer);
+    const rawCols =
+      style.getPropertyValue("--grid-columns") ||
+      this.gridContainer.style.getPropertyValue("--grid-columns") ||
+      String(gridConfig.totalColumns);
+    const colsVar = parseInt(rawCols);
+    const cols = Number.isFinite(colsVar) && colsVar > 0 ? colsVar : gridConfig.totalColumns;
+    const containerRect = this.gridContainer.getBoundingClientRect();
+    const gap = parseFloat(style.columnGap || style.gap) || 0;
+    const rowGap = parseFloat(style.rowGap || style.gap) || gap;
+    const trackWidth = (containerRect.width - gap * (cols - 1)) / cols;
+    const left = (targetStart - 1) * (trackWidth + gap);
+    const width = span * trackWidth + (span - 1) * gap;
+    const ghost = this.gridContainer.querySelector(".drag-ghost");
+    if (ghost) {
+      const rowHeight = ghost.getBoundingClientRect().height; // approx track height
+      const top = (targetRow - 1) * (rowHeight + rowGap);
+      ghost.style.left = left + "px";
+      ghost.style.top = top + "px";
       ghost.style.width = Math.max(0, width) + "px";
     }
   }
@@ -478,6 +606,59 @@ export class DOMManager {
     } else {
   const cols = String(gridConfig.totalColumns);
   this.gridContainer.style.setProperty("--grid-columns", cols);
+    }
+  }
+
+  /**
+   * Update grid rows CSS variable based on total rows
+   * @param {number} totalRows
+   */
+  updateGridRows(totalRows) {
+    if (this.gridContainer) {
+      const rows = String(Math.max(1, totalRows || 1));
+      this.gridContainer.style.setProperty("--grid-rows", rows);
+    }
+    // After rows change, update visibility of vertical handles for all items
+    try {
+      this.getAllGridItemElements().forEach((el) => this.updateResizeHandleVisibility(el));
+    } catch (_) {
+      // No-op if container/items unavailable
+    }
+  }
+
+  /**
+   * Update visibility of top/bottom resize handles for a given item element
+   * Hides top handle if item is in first row; hides bottom if item ends at last row.
+   * @param {HTMLElement} element - The grid item element (.item)
+   */
+  updateResizeHandleVisibility(element) {
+    if (!element || !this.gridContainer) return;
+    const top = element.querySelector('.item-resize-handle-top');
+    const bottom = element.querySelector('.item-resize-handle-bottom');
+    if (!top && !bottom) return;
+
+    const style = getComputedStyle(this.gridContainer);
+    const totalRowsRaw = style.getPropertyValue('--grid-rows') || '1';
+    const totalRows = parseInt(totalRowsRaw, 10) || 1;
+
+    const rstart = parseInt(element.getAttribute('data-rowstart') || '1', 10) || 1;
+    const rspan = parseInt(element.getAttribute('data-rowspan') || '1', 10) || 1;
+    const rend = rstart + rspan - 1;
+
+    // If the item spans more than one row, always allow both handles
+    // so users can shrink from top or bottom even at grid boundaries.
+    if (rspan > 1) {
+      if (top) top.style.display = '';
+      if (bottom) bottom.style.display = '';
+      return;
+    }
+
+    // Single-row items: apply boundary-based visibility
+    if (top) {
+      top.style.display = rstart <= 1 ? 'none' : '';
+    }
+    if (bottom) {
+      bottom.style.display = rend >= totalRows ? 'none' : '';
     }
   }
 

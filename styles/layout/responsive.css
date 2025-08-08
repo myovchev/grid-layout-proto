@@ -197,7 +197,6 @@
     --border-color: #404040;
     --border-light: #333333;
     --border-dashed: #555555;
-    --grid-background: #404040;
     
     /* Update primary colors for better contrast in dark mode */
     --primary-color: #5ba0f2;
@@ -207,14 +206,9 @@
   }
   
   .empty-grid-message {
-    background-color: #333333;
     color: #cccccc;
   }
-  
-  .empty-grid-message:hover {
-    background-color: #404040;
-  }
-  
+
   .size-btn:hover {
     background-color: #404040;
   }

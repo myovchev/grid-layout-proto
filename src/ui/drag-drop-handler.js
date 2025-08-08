@@ -16,7 +16,8 @@ export class GridDragDropHandler {
     this.dragging = false;
     this.item = null;
     this.element = null;
-    this.startX = 0;
+  this.startX = 0;
+  this.startY = 0;
   this.clickOffsetX = 0; // mouse position inside the item at drag start (px)
     this.dragGhost = null;
     this.validStarts = [];
@@ -31,7 +32,7 @@ export class GridDragDropHandler {
     this.eventBus.on(EVENTS.USER_DRAG_START, this.onDragStart.bind(this));
   }
 
-  onDragStart({ itemId, element, startX }) {
+  onDragStart({ itemId, element, startX, startY }) {
     if (this.dragging) return;
     const item = this.gridState.getItem(itemId);
     if (!item) return;
@@ -39,7 +40,8 @@ export class GridDragDropHandler {
     this.dragging = true;
     this.item = item;
     this.element = element;
-    this.startX = startX;
+  this.startX = startX;
+  this.startY = startY ?? 0;
 
   // Calculate cursor offset inside the element to preserve relative position
   const elementRect = element.getBoundingClientRect();
@@ -65,27 +67,39 @@ export class GridDragDropHandler {
 
   onPointerMove = (event) => {
     if (!this.dragging) return;
-  const rect = this.gridContainer.getBoundingClientRect();
-  const leftEdgeX = event.clientX - rect.left - this.clickOffsetX;
-  const step = this._trackWidth + this._colGap;
-  const targetStart = this.xToStart(event.clientX, this.item.colspan);
+    const rect = this.gridContainer.getBoundingClientRect();
+    const targetStart = this.xToStart(event.clientX, this.item.colspan);
     this.targetStart = targetStart;
-    // Move ghost to target line
-  // Snap ghost to the computed start (keeps grid alignment) while
-  // start calculation uses the preserved click offset to avoid initial jump
-  this.domManager.updateDragGhostPosition(targetStart, this.item.colspan);
-    // Preview validity and effective drop using single source of truth (validator)
+    // Compute targetRow from Y using approximate row height from element
+    const style = getComputedStyle(this.gridContainer);
+    const rowGap = parseFloat(style.rowGap || style.gap) || 0;
+    const itemRect = this.element.getBoundingClientRect();
+    const rowHeight = itemRect.height; // track height approximation
+    const yWithin = event.clientY - rect.top;
+    let targetRow = Math.floor(yWithin / (rowHeight + rowGap)) + 1;
+    targetRow = Math.max(1, Math.min(targetRow, Math.max(1, this.gridState.totalRows || 1)));
+
+    // Move ghost in 2D
+    this.domManager.updateDragGhostPosition2D(targetRow, targetStart, this.item.colspan);
+
+    // Preview validity using 2D-aware validator (row + start)
     let preview = null;
-    if (this.validator && typeof this.validator.previewMove === "function") {
-      preview = this.validator.previewMove(this.item.id, targetStart);
+    if (this.validator && typeof this.validator.previewMove2D === "function") {
+      preview = this.validator.previewMove2D(this.item.id, targetRow, targetStart);
+      // If the validator suggests a different effective start (due to reflow), reflect it in the ghost
+      if (preview && preview.valid && typeof preview.finalStart === "number") {
+        this.domManager.updateDragGhostPosition2D(targetRow, preview.finalStart, this.item.colspan);
+      }
     }
     const isValid = !!(preview && preview.valid);
     this.domManager.setDragGhostValidity(isValid);
     this.eventBus.emit(EVENTS.DRAG_PREVIEW_UPDATED, {
       itemId: this.item.id,
       targetStart,
+      targetRow,
       preview,
     });
+    this._targetRow = targetRow;
   };
 
   // No additional helpers needed; validity is determined by canPlaceAt at the snapped start
@@ -93,9 +107,17 @@ export class GridDragDropHandler {
   onPointerUp = () => {
     if (!this.dragging) return;
     const target = this.targetStart ?? this.item.start;
+    const rect = this.gridContainer.getBoundingClientRect();
+    // Provide last known preview if available by recomputing quickly (defensive)
+    let preview = null;
+    if (this.validator && typeof this.validator.previewMove2D === "function" && typeof this._targetRow === "number") {
+      preview = this.validator.previewMove2D(this.item.id, this._targetRow, target);
+    }
     this.eventBus.emit(EVENTS.USER_DRAG_END, {
       itemId: this.item.id,
       targetStart: target,
+      targetRow: this._targetRow,
+      preview,
     });
     this.cleanup();
   };
@@ -142,6 +164,7 @@ export class GridDragDropHandler {
     this.targetStart = null;
   this._trackWidth = 0;
   this._colGap = 0;
+  this._targetRow = undefined;
   }
 
   ensureOverlay() {
@@ -168,6 +191,8 @@ export class GridDragDropHandler {
         this.gridOverlay.appendChild(indicator);
       }
     }
+  // Always ensure row indicators are up to date for move operations
+  this.updateGridOverlayVertical();
   }
 
   computeGridMetrics() {
@@ -185,5 +210,28 @@ export class GridDragDropHandler {
     const trackWidth = (rect.width - colGap * (cols - 1)) / cols;
     this._colGap = Math.max(0, trackWidth >= 0 ? colGap : 0);
     this._trackWidth = Math.max(0, trackWidth);
+  }
+
+  /**
+   * Update horizontal row indicators in the shared grid overlay.
+   * Uses per-row height derived from the dragged element and its rowspan.
+   */
+  updateGridOverlayVertical() {
+    if (!this.gridOverlay || !this.element) return;
+    // Remove previous row indicators
+    this.gridOverlay.querySelectorAll('.row-indicator').forEach((el) => el.remove());
+    const style = getComputedStyle(this.gridContainer);
+    const rowGap = parseFloat(style.rowGap || style.gap) || 0;
+    const rect = this.element.getBoundingClientRect();
+    const span = Math.max(1, this.item?.rowspan || 1);
+    const perRowHeight = span > 1 ? (rect.height - rowGap * (span - 1)) / span : rect.height;
+    const rows = Math.max(1, this.gridState.totalRows || 1);
+    for (let r = 1; r < rows; r++) {
+      const line = document.createElement('div');
+      line.className = 'row-indicator';
+      const y = r * (perRowHeight + rowGap);
+      line.style.top = y + 'px';
+      this.gridOverlay.appendChild(line);
+    }
   }
 }

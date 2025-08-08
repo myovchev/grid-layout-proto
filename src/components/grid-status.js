@@ -24,6 +24,7 @@ export class GridStatus {
     );
   this.columnsTotalCount = document.getElementById("columns-total-count");
     this.gridStatusContainer = document.querySelector(".grid-status");
+  this.rowsCountEl = document.getElementById("rows-count");
 
     // Track previous values for change detection
     this.previousStats = null;
@@ -90,6 +91,7 @@ export class GridStatus {
       usedColumns: this.gridState.usedColumns,
       remainingColumns: this.gridState.remainingColumns,
       totalColumns: this.gridState.maxColumns,
+  totalRows: this.gridState.totalRows || 1,
       totalItems: this.gridState.totalItems,
       utilization: GridUtils.calculateUtilization(
         this.gridState.usedColumns,
@@ -120,6 +122,10 @@ export class GridStatus {
 
     // Update ARIA live region
     this.updateAriaLiveRegion(used, remaining, total);
+    // Update rows count element if present
+    if (this.rowsCountEl) {
+      this.rowsCountEl.textContent = String(this.gridState.totalRows || 1);
+    }
   }
 
   /**
@@ -178,7 +184,8 @@ export class GridStatus {
    * @param {number} total - Total columns
    */
   updateAriaLiveRegion(used, remaining, total) {
-    const statusText = `Grid status: ${used} of ${total} columns used, ${remaining} remaining`;
+    const rows = this.gridState.totalRows || 1;
+    const statusText = `Grid status: ${used} of ${total} columns used, ${remaining} remaining, rows ${rows}`;
 
     // Use DOM manager's updateStatusAria if available
     if (
@@ -397,6 +404,7 @@ export class GridStatus {
       currentDisplayedUsed: this.columnsUsedCount?.textContent,
       currentDisplayedRemaining: this.columnsRemainingCount?.textContent,
   currentDisplayedTotal: this.columnsTotalCount?.textContent,
+  currentDisplayedRows: this.rowsCountEl?.textContent,
       hasPreviousStats: !!this.previousStats,
     };
   }

@@ -297,3 +297,9 @@ These are compatible with introducing rows by generalizing the model to 2D while
 - Nudge up/down logic: mirrored from horizontal (Done: design)
 - Centralized move/validation/nudging: 2D single source of truth (Done: design)
 - Rewrite move logic for efficiency at scale: planned with per-row intervals and gap intersection (Done: design)
+
+notes and next steps
+Handle visibility refresh: when total rows or item row props change, we can re-evaluate top/bottom handle visibility (low-risk enhancement).
+Keyboard vertical movement/resizing: still a follow-up item.
+Optional: use validator.previewMove2D inside drag for row-aware validity badges; current commit path already validates at state level.
+Row height heuristic uses current item’s height; if rows become variable, consider a more robust track measurement.

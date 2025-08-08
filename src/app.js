@@ -164,8 +164,11 @@ export class GridPrototypeApp {
 
     // Movement
     this.eventBus.on(EVENTS.USER_DRAG_END, (data) =>
-      this.handleMoveItem(data.itemId, data.targetStart)
+      this.handleMoveItem(data.itemId, data.targetStart, data.targetRow, data.preview)
     );
+
+  // Rows management
+  this.eventBus.on(EVENTS.USER_ADD_ROW, () => this.handleAddRow());
 
     // Handle state changes to update UI
     this.eventBus.on(EVENTS.GRID_STATE_CHANGED, () =>
@@ -236,10 +239,14 @@ export class GridPrototypeApp {
       if (gridContainer) {
         const cols = String(gridConfig.totalColumns);
         gridContainer.style.setProperty("--grid-columns", cols);
+  // Set initial rows
+  gridContainer.style.setProperty("--grid-rows", String(this.modules.gridState.totalRows));
       }
 
       // Update initial status
       this.components.gridStatus.update();
+  // Reflect rows CSS var
+  this.modules.domManager.updateGridRows(this.modules.gridState.totalRows);
 
       // Show empty message if grid starts with no items
       if (this.modules.gridState.totalItems === 0) {
@@ -410,29 +417,50 @@ export class GridPrototypeApp {
   }
 
   /**
+   * Handle adding a new row
+   */
+  handleAddRow() {
+    const newTotal = this.modules.gridState.addRow();
+    this.modules.domManager.updateGridRows(newTotal);
+    this.eventBus.emit(EVENTS.GRID_ROWS_CHANGED, { totalRows: newTotal });
+    this.eventBus.emit(EVENTS.GRID_ROW_ADDED, { row: newTotal });
+    this.modules.accessibility.announceToScreenReader(
+      `Grid row ${newTotal} added`
+    );
+    // Update UI components for status
+    this.updateAllComponents();
+  }
+
+  /**
    * Handle clearing all cells
    */
   handleClearAll() {
-    if (this.modules.gridState.totalItems === 0) {
-      console.warn("No cells to clear");
-      this.modules.accessibility.announceToScreenReader("No cells to clear");
-      return;
-    }
-
     try {
-      const clearedCount = this.modules.gridState.clearAll();
+  const hadItems = this.modules.gridState.totalItems > 0;
+  const hadExtraRows = (this.modules.gridState.totalRows || 1) > 1;
+  const clearedCount = this.modules.gridState.clearAll();
       this.modules.domManager.clearGrid();
+
+      // Reset rows to 1 after clearing all items
+      this.modules.gridState.totalRows = 1;
+      this.modules.domManager.updateGridRows(1);
 
       // Emit events
       this.eventBus.emit(EVENTS.GRID_CLEARED, { clearedCount });
+      this.eventBus.emit(EVENTS.GRID_ROWS_CHANGED, { totalRows: 1 });
       this.eventBus.emit(EVENTS.GRID_STATE_CHANGED);
 
-      this.modules.accessibility.announceToScreenReader(
-        `${CONSTANTS.SCREEN_READER.GRID_CLEARED}: ${clearedCount} items`
-      );
+      if (hadItems) {
+        this.modules.accessibility.announceToScreenReader(
+          `${CONSTANTS.SCREEN_READER.GRID_CLEARED}: ${clearedCount} items`
+        );
+      }
+      if (hadExtraRows || !hadItems) {
+        this.modules.accessibility.announceToScreenReader(`Grid rows reset to 1`);
+      }
 
       console.log(`Successfully cleared ${clearedCount} cells`);
-    } catch (error) {
+  } catch (error) {
       console.error("Error clearing cells:", error.message);
       this.modules.accessibility.announceToScreenReader(
         `Error clearing cells: ${error.message}`
@@ -541,30 +569,43 @@ export class GridPrototypeApp {
   /**
    * Handle moving an item to a new start line
    */
-  handleMoveItem(itemId, targetStart) {
+  handleMoveItem(itemId, targetStart, targetRow, previewFromDrag) {
     try {
-  // Single source of truth for movement outcome
-  const preview = this.modules.validator.previewMove(itemId, targetStart);
+  // Prefer 2D preview from drag phase if provided; otherwise compute fresh
+  const preview = (previewFromDrag && previewFromDrag.valid)
+    ? previewFromDrag
+    : (typeof this.modules.validator.previewMove2D === "function" && typeof targetRow === "number")
+      ? this.modules.validator.previewMove2D(itemId, targetRow, targetStart)
+      : this.modules.validator.previewMove(itemId, targetStart);
   if (!preview.valid) {
   // Invalid drop: do nothing (no DOM/state mutation, no events)
         return;
       }
   const mode = preview.mode || "absolute";
   const effectiveStart = preview.finalStart ?? targetStart;
-  const result = this.modules.gridState.moveItemToStart(itemId, effectiveStart, mode);
+  const effectiveRow = preview.finalRow ?? targetRow;
+  // If targetRow provided or preview specifies a row, attempt cross-row move; otherwise, horizontal only
+  let result;
+  if (typeof effectiveRow === "number" && effectiveRow >= 1) {
+        result = this.modules.gridState.moveItemToPosition(itemId, effectiveRow, effectiveStart, mode);
+      } else {
+        result = this.modules.gridState.moveItemToStart(itemId, effectiveStart, mode);
+      }
   if (!result.moved) return; // No-op if nothing changed
       const item = this.modules.gridState.getItem(itemId);
       // Update DOM for all changed items
       const changeList = result.changes || [];
       if (changeList.length) {
         changeList.forEach((ch) => {
-          this.modules.domManager.updateGridItemElement(ch.id, { start: ch.start, colspan: ch.colspan });
+          this.modules.domManager.updateGridItemElement(ch.id, { start: ch.start, colspan: ch.colspan, rowstart: ch.rowstart, rowspan: ch.rowspan });
         });
       } else {
         // Fallback: at least update the moved item
         this.modules.domManager.updateGridItemElement(itemId, {
           start: item.start,
           colspan: item.colspan,
+          rowstart: item.rowstart,
+          rowspan: item.rowspan,
         });
       }
       // Moving reorders items; sync orders for all
