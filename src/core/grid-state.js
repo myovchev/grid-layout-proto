@@ -403,44 +403,187 @@ export class GridState {
     if (!item) throw new Error(`Item ${id} not found`);
     const oldStart = item.start;
     const span = item.colspan;
+    const originalStarts = new Map(this.items.map((it) => [it.id, it.start]));
 
     if (this.canPlaceAt(targetStart, span, id)) {
       item.start = targetStart;
       this.reorderByStart();
-      return { moved: true, reflowed: false, old: { start: oldStart } };
+      const changes = [];
+      if (originalStarts.get(item.id) !== item.start) {
+        changes.push({ id: item.id, start: item.start, colspan: item.colspan, oldStart: oldStart });
+      }
+      return { moved: true, reflowed: false, old: { start: oldStart }, changes };
     }
 
     if (mode && mode.startsWith("insert")) {
-      // Simple reflow-right: push overlapping neighbors to the right minimally
-      const temp = this.getIntervals(id);
-      const candidate = { id, start: targetStart, end: targetStart + span - 1 };
-      const joined = [...temp, candidate].sort((a, b) => a.start - b.start);
-      // Recompute sequentially ensuring no overlap
-      let overflow = false;
-      for (let i = 0; i < joined.length - 1; i++) {
-        const a = joined[i];
-        const b = joined[i + 1];
-        if (a.end >= b.start) {
-          const shift = a.end - b.start + 1;
-          b.start += shift;
-          b.end += shift;
-          if (b.end > this.maxColumns) {
-            overflow = true;
-            break;
+      const movingLeft = targetStart < oldStart;
+      // Helper to try right-cascade reflow at a given start (for moving right)
+      const tryRightReflowAt = (startVal) => {
+        const temp = this.getIntervals(id);
+        const candidate = { id, start: startVal, end: startVal + span - 1 };
+        const joined = [...temp, candidate].sort((a, b) => a.start - b.start);
+        // Recompute sequentially ensuring no overlap
+        let overflow = false;
+        for (let i = 0; i < joined.length - 1; i++) {
+          const a = joined[i];
+          const b = joined[i + 1];
+          if (a.end >= b.start) {
+            const shift = a.end - b.start + 1;
+            b.start += shift;
+            b.end += shift;
+            if (b.end > this.maxColumns) overflow = true;
+          }
+          if (overflow) break;
+        }
+        // Final boundary check
+        if (!overflow) {
+          const last = joined[joined.length - 1];
+          if (last.end > this.maxColumns) overflow = true;
+        }
+        if (overflow) return { ok: false };
+        // Apply back to items using computed starts
+        const changes = [];
+        for (const J of joined) {
+          if (J.id === id) {
+            if (item.start !== J.start) {
+              item.start = J.start;
+            }
+          } else {
+            const it = this.getItem(J.id);
+            if (it && it.start !== J.start) {
+              it.start = J.start;
+            }
           }
         }
-      }
-      if (!overflow) {
+        this.reorderByStart();
+        for (const it of this.items) {
+          const prev = originalStarts.get(it.id);
+          if (prev !== undefined && prev !== it.start) {
+            changes.push({ id: it.id, start: it.start, colspan: it.colspan, oldStart: prev });
+          }
+        }
+        return { ok: true, changes };
+      };
+
+      // Helper to try left-cascade reflow at a given start (for moving left)
+      const tryLeftReflowAt = (startVal) => {
+        const temp = this.getIntervals(id);
+        const candidate = { id, start: startVal, end: startVal + span - 1 };
+        const joined = [...temp, candidate].sort((a, b) => a.start - b.start);
+        const cidx = joined.findIndex((j) => j.id === id);
+        // Check for overlap with right neighbor; left-cascade won't solve that
+        if (cidx < joined.length - 1) {
+          const right = joined[cidx + 1];
+          if (candidate.end >= right.start) {
+            return { ok: false };
+          }
+        }
+        // Cascade left: shift previous items left if overlapping candidate/current
+        let currentStart = candidate.start;
+        for (let k = cidx - 1; k >= 0; k--) {
+          const prev = joined[k];
+          if (prev.end >= currentStart) {
+            const newStart = currentStart - prev.colspan;
+            if (newStart < 1) return { ok: false };
+            prev.start = newStart;
+            prev.end = newStart + prev.colspan - 1;
+          }
+          currentStart = prev.start; // next item must end before this start
+        }
         // Apply back to items
-        item.start = candidate.start;
-        // Map computed starts
-        for (const J of joined) {
+        const changes = [];
+        // Apply left neighbors first
+        for (let k = 0; k < joined.length; k++) {
+          const J = joined[k];
           if (J.id === id) continue;
           const it = this.getItem(J.id);
-          if (it) it.start = J.start;
+          if (it && it.start !== J.start) {
+            it.start = J.start;
+          }
         }
+        // Set moved item
+        if (item.start !== candidate.start) item.start = candidate.start;
         this.reorderByStart();
-        return { moved: true, reflowed: true, old: { start: oldStart } };
+        for (const it of this.items) {
+          const prev = originalStarts.get(it.id);
+          if (prev !== undefined && prev !== it.start) {
+            changes.push({ id: it.id, start: it.start, colspan: it.colspan, oldStart: prev });
+          }
+        }
+        return { ok: true, changes };
+      };
+
+      if (movingLeft) {
+        // 1) Try left-cascade reflow at targetStart
+        let attempt = tryLeftReflowAt(targetStart);
+        if (attempt.ok) {
+          return { moved: true, reflowed: true, old: { start: oldStart }, changes: attempt.changes };
+        }
+        // 2) Place just after the overlapped left neighbor (no reflow)
+        const intervals = this.getIntervals(id);
+        const leftOverlap = intervals
+          .filter((I) => I.end >= targetStart && I.start <= targetStart)
+          .sort((a, b) => a.end - b.end)[0];
+        if (leftOverlap) {
+          const anchorStart = leftOverlap.end + 1;
+          if (this.canPlaceAt(anchorStart, span, id)) {
+            item.start = anchorStart;
+            this.reorderByStart();
+            const changes = [];
+            if (originalStarts.get(item.id) !== item.start) {
+              changes.push({ id: item.id, start: item.start, colspan: item.colspan, oldStart: oldStart });
+            }
+            return { moved: true, reflowed: false, old: { start: oldStart }, changes };
+          }
+        }
+        // 3) Snap to the nearest valid gap to the left
+        const gaps = this.getFreeGaps(id)
+          .filter((g) => g.end < targetStart && g.size >= span)
+          .sort((a, b) => b.end - a.end);
+        if (gaps.length) {
+          const g = gaps[0];
+          const snapStart = Math.max(g.start, g.end - span + 1);
+          if (this.canPlaceAt(snapStart, span, id)) {
+            item.start = snapStart;
+            this.reorderByStart();
+            const changes = [];
+            if (originalStarts.get(item.id) !== item.start) {
+              changes.push({ id: item.id, start: item.start, colspan: item.colspan, oldStart: oldStart });
+            }
+            return { moved: true, reflowed: false, old: { start: oldStart }, changes };
+          }
+        }
+      } else {
+        // Moving right: original right-cascade behavior
+        // 1) Try right reflow at target
+        let attempt = tryRightReflowAt(targetStart);
+        if (attempt.ok) {
+          return { moved: true, reflowed: true, old: { start: oldStart }, changes: attempt.changes };
+        }
+        // 2) Anchor after the left neighbor (ensures non-overlap), then try reflow again
+        const intervals = this.getIntervals(id);
+        const leftNeighbor = intervals.find((I) => I.end >= targetStart);
+        if (leftNeighbor) {
+          const anchorStart = Math.max(targetStart, leftNeighbor.end + 1);
+          if (anchorStart !== targetStart) {
+            attempt = tryRightReflowAt(anchorStart);
+            if (attempt.ok) {
+              return { moved: true, reflowed: true, old: { start: oldStart }, changes: attempt.changes };
+            }
+          }
+        }
+        // 3) Snap to next available gap to the right
+        const gaps = this.getFreeGaps(id);
+        const gap = gaps.find((g) => g.start >= targetStart && g.size >= span);
+        if (gap) {
+          item.start = gap.start;
+          this.reorderByStart();
+          const changes = [];
+          if (originalStarts.get(item.id) !== item.start) {
+            changes.push({ id: item.id, start: item.start, colspan: item.colspan, oldStart: oldStart });
+          }
+          return { moved: true, reflowed: false, old: { start: oldStart }, changes };
+        }
       }
     }
 

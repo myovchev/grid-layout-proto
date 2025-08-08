@@ -103,7 +103,8 @@ export class GridPrototypeApp {
       this.modules.dragDropHandler = new GridDragDropHandler(
         this.eventBus,
         this.modules.gridState,
-        this.modules.domManager
+        this.modules.domManager,
+        this.modules.validator
       );
 
       // Initialize accessibility features
@@ -544,41 +545,39 @@ export class GridPrototypeApp {
    */
   handleMoveItem(itemId, targetStart) {
     try {
-      const validation = this.modules.validator.validateMove(itemId, targetStart);
-      if (!validation.valid) {
-        this.modules.feedback.showErrorFeedback(
-          document.querySelector(`[data-id="${itemId}"]`),
-          "Invalid drop position"
-        );
+  // Single source of truth for movement outcome
+  const preview = this.modules.validator.previewMove(itemId, targetStart);
+  if (!preview.valid) {
+  // Invalid drop: do nothing (no DOM/state mutation, no events)
         return;
       }
-      const mode = validation.reason === "reflow-required" ? "insert-after" : "absolute";
-      const result = this.modules.gridState.moveItemToStart(
-        itemId,
-        validation.adjustedStart,
-        mode
-      );
-      if (!result.moved) {
-        this.modules.feedback.showErrorFeedback(
-          document.querySelector(`[data-id="${itemId}"]`),
-          "Move failed"
-        );
-        return;
-      }
+  const mode = preview.mode || "absolute";
+  const effectiveStart = preview.finalStart ?? targetStart;
+  const result = this.modules.gridState.moveItemToStart(itemId, effectiveStart, mode);
+  if (!result.moved) return; // No-op if nothing changed
       const item = this.modules.gridState.getItem(itemId);
-      this.modules.domManager.updateGridItemElement(itemId, {
-        start: item.start,
-        colspan: item.colspan,
-      });
-  // Moving reorders items; sync orders for all
-  this.modules.domManager.syncItemOrders(this.modules.gridState.items);
+      // Update DOM for all changed items
+      const changeList = result.changes || [];
+      if (changeList.length) {
+        changeList.forEach((ch) => {
+          this.modules.domManager.updateGridItemElement(ch.id, { start: ch.start, colspan: ch.colspan });
+        });
+      } else {
+        // Fallback: at least update the moved item
+        this.modules.domManager.updateGridItemElement(itemId, {
+          start: item.start,
+          colspan: item.colspan,
+        });
+      }
+      // Moving reorders items; sync orders for all
+      this.modules.domManager.syncItemOrders(this.modules.gridState.items);
       this.eventBus.emit(EVENTS.GRID_ITEM_MOVED, {
         itemId,
         oldStart: result.old.start,
         newStart: item.start,
         reflowed: result.reflowed,
       });
-      this.eventBus.emit(EVENTS.GRID_LAYOUT_CHANGED, { reason: "move" });
+  this.eventBus.emit(EVENTS.GRID_LAYOUT_CHANGED, { reason: "move", changes: result.changes || [] });
       this.eventBus.emit(EVENTS.GRID_STATE_CHANGED);
       this.modules.accessibility.announceToScreenReader(
         `Grid item moved to start line ${item.start}`

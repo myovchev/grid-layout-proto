@@ -7,10 +7,11 @@
 import { EVENTS } from "../core/event-bus.js";
 
 export class GridDragDropHandler {
-  constructor(eventBus, gridState, domManager) {
+  constructor(eventBus, gridState, domManager, validator) {
     this.eventBus = eventBus;
     this.gridState = gridState;
     this.domManager = domManager;
+    this.validator = validator;
 
     this.dragging = false;
     this.item = null;
@@ -39,7 +40,8 @@ export class GridDragDropHandler {
     // Valid start positions: any that can place item without overlap
     this.validStarts = this.computeValidDropStarts(item.colspan, itemId);
 
-    this.dragGhost = this.domManager.createDragGhost(element);
+  this.dragGhost = this.domManager.createDragGhost(element);
+  this.domManager.setDragGhostValidity(true);
     this.domManager.showDropIndicators(this.validStarts, item.start, item.colspan);
 
   // Activate overlay and dimming similar to resize
@@ -54,13 +56,23 @@ export class GridDragDropHandler {
     if (!this.dragging) return;
     const targetStart = this.xToStart(event.clientX, this.item.colspan);
     this.targetStart = targetStart;
-  // Move ghost to target line
-  this.domManager.updateDragGhostPosition(targetStart, this.item.colspan);
+    // Move ghost to target line
+    this.domManager.updateDragGhostPosition(targetStart, this.item.colspan);
+    // Preview validity and effective drop using single source of truth (validator)
+    let preview = null;
+    if (this.validator && typeof this.validator.previewMove === "function") {
+      preview = this.validator.previewMove(this.item.id, targetStart);
+    }
+    const isValid = !!(preview && preview.valid);
+    this.domManager.setDragGhostValidity(isValid);
     this.eventBus.emit(EVENTS.DRAG_PREVIEW_UPDATED, {
       itemId: this.item.id,
       targetStart,
+      preview,
     });
   };
+
+  // No additional helpers needed; validity is determined by canPlaceAt at the snapped start
 
   onPointerUp = () => {
     if (!this.dragging) return;
@@ -92,7 +104,7 @@ export class GridDragDropHandler {
   cleanup() {
     document.removeEventListener("mousemove", this.onPointerMove);
     document.removeEventListener("mouseup", this.onPointerUp);
-    if (this.dragGhost) this.dragGhost.remove();
+  if (this.dragGhost) this.dragGhost.remove();
     this.domManager.clearDropIndicators();
   if (this.gridOverlay) this.gridOverlay.classList.remove("active");
   if (this.gridContainer) this.gridContainer.classList.remove("resizing-active");

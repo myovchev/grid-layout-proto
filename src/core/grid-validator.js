@@ -293,6 +293,46 @@ export class GridValidator {
 
   // ---- Phase 5: movement & start-aware resize validation ----
 
+  /**
+   * Preview a move without mutating state permanently.
+   * Central source of truth for drag ghost validity and effective drop outcome.
+   * @param {string} itemId
+   * @param {number} targetStart
+   * @returns {{valid:boolean, finalStart:number|null, mode:"absolute"|"insert-after"|null, reflow:boolean, changes:Array}}
+   */
+  previewMove(itemId, targetStart) {
+    const item = this.gridState.getItem(itemId);
+    if (!item) return { valid: false, finalStart: null, mode: null, reflow: false, changes: [] };
+    const span = item.colspan;
+    const clamped = Math.max(1, Math.min(targetStart, this.gridState.maxColumns - span + 1));
+  const originalStart = item.start;
+
+    const snapshot = this.gridState.exportState();
+    try {
+      // Fast path: can place absolutely (including current footprint)
+      if (this.gridState.canPlaceAt(clamped, span, itemId)) {
+        return { valid: true, finalStart: clamped, mode: "absolute", reflow: false, changes: clamped !== originalStart ? [{ id: itemId, start: clamped, colspan: span, oldStart: originalStart }] : [] };
+      }
+      // Try with reflow/insert semantics; underlying state logic handles direction
+      const result = this.gridState.moveItemToStart(itemId, clamped, "insert-after");
+      if (result && result.moved) {
+        const movedItem = this.gridState.getItem(itemId);
+        const finalStart = movedItem ? movedItem.start : (result.changes?.find?.((ch) => ch.id === itemId)?.start ?? clamped);
+        const changes = result.changes || [];
+        const hasEffectiveChange = changes.length > 0 || finalStart !== originalStart;
+        if (hasEffectiveChange) {
+          return { valid: true, finalStart, mode: "insert-after", reflow: !!result.reflowed, changes };
+        }
+        // No-op outcome should be considered invalid for preview purposes
+        return { valid: false, finalStart: null, mode: null, reflow: false, changes: [] };
+      }
+      return { valid: false, finalStart: null, mode: null, reflow: false, changes: [] };
+    } finally {
+      // Always restore snapshot
+      this.gridState.importState(snapshot);
+    }
+  }
+
   validateMove(itemId, targetStart) {
     const item = this.gridState.getItem(itemId);
     if (!item) return { valid: false, adjustedStart: null, reason: "not-found" };

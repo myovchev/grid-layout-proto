@@ -424,6 +424,10 @@
   pointer-events: none;
   z-index: 20;
 }
+.drag-ghost.drag-ghost--invalid {
+  border-color: var(--danger-color);
+  background: rgba(255, 107, 107, 0.18);
+}
 .drop-indicator {
   position: absolute;
   top: 0;

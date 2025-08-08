@@ -359,6 +359,17 @@ export class DOMManager {
   }
 
   /**
+   * Toggle validity styling for the drag ghost element
+   * @param {boolean} valid - Whether the current preview position is valid
+   */
+  setDragGhostValidity(valid) {
+    const ghost = this.gridContainer.querySelector(".drag-ghost");
+    if (!ghost) return;
+    ghost.classList.toggle("drag-ghost--invalid", !valid);
+    ghost.setAttribute("aria-invalid", String(!valid));
+  }
+
+  /**
    * Update grid status display
    * @param {Object} stats - Grid statistics object
    */
