@@ -140,12 +140,6 @@ export class GridValidator {
       return result;
     }
 
-    // Check if current grid layout will work with new screen size
-    const layoutValidation = this.validateLayoutForScreenSize(newScreenSize);
-    if (!layoutValidation.valid) {
-      result.warnings = layoutValidation.warnings;
-    }
-
     result.valid = true;
     result.message = "Screen size change is valid";
     return result;
@@ -182,29 +176,6 @@ export class GridValidator {
         // Desktop 
         break;
     }
-
-    return result;
-  }
-
-  /**
-   * Validate current layout for a specific screen size
-   * @param {string} screenSize - Screen size to validate layout for
-   * @returns {Object} Validation result with warnings
-   */
-  validateLayoutForScreenSize(screenSize) {
-    const result = {
-      valid: true,
-      warnings: [],
-    };
-
-    // Check if any items might have display issues on the new screen size
-    this.gridState.items.forEach((item) => {
-  if (screenSize === "mobile" && item.colspan > Math.floor(this.gridState.maxColumns / 2)) {
-        result.warnings.push(
-          `Item with ${item.colspan} columns may be too wide for mobile`
-        );
-      }
-    });
 
     return result;
   }

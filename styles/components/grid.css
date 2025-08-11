@@ -5,7 +5,7 @@
   /* Number of grid columns (set by JS at runtime) */
   --grid-columns: 12;
   /* Number of grid rows (set by JS at runtime) */
-  --grid-rows: 1;
+  /* --grid-rows: 1; */
   display: grid;
   grid-template-columns: repeat(var(--grid-columns), 1fr);
   /* Ensure empty rows are visible with a minimum height */

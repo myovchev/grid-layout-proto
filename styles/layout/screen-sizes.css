@@ -1,28 +1,5 @@
 /* Screen Size Preview Mode Styles */
 
-/* Grid layout adjustments for different screen size previews */
-
-/* Tablet layout: 2 columns for tablet preview */
-.preview.tablet .container {
-  --grid-columns: 2;
-}
-
-.preview.tablet .item {
-  grid-column: span 1 !important;
-}
-
-/* Mobile layout: 1 column for mobile preview */
-.preview.mobile .container {
-  --grid-columns: 1;
-}
-
-.preview.mobile .item {
-  grid-column: span 1 !important;
-}
-
-/* Desktop maintains full grid; no override here */
-.preview.desktop .container {}
-
 /* Real responsive fallbacks for actual device screen sizes */
 /* These kick in when the actual viewport matches these sizes */
 
@@ -35,15 +12,6 @@
   .item {
     grid-column: span 1 !important;
   }
-  
-  /* Override preview modes on actual tablet devices */
-  .preview.desktop .container {
-    --grid-columns: 2;
-  }
-  
-  .preview.desktop .item {
-    grid-column: span 1 !important;
-  }
 }
 
 /* Mobile breakpoint */
@@ -53,17 +21,6 @@
   }
   
   .item {
-    grid-column: span 1 !important;
-  }
-  
-  /* Override all preview modes on actual mobile devices */
-  .preview.desktop .container,
-  .preview.tablet .container {
-    --grid-columns: 1;
-  }
-  
-  .preview.desktop .item,
-  .preview.tablet .item {
     grid-column: span 1 !important;
   }
 }
@@ -108,6 +65,7 @@
 .preview.tablet .item {
   /* Override any colspan to fit 2-column layout */
   grid-column: span 1 !important;
+  grid-row: auto !important;
 }
 
 /* Mobile mode - single column stack */
@@ -118,6 +76,7 @@
 .preview.mobile .item {
   /* All items take full width in mobile */
   grid-column: 1 !important;
+  grid-row: auto !important;
 }
 
 /* Smooth transitions between screen sizes */
