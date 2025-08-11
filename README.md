@@ -1,164 +1,157 @@
 # CSS Grid Prototype
 
-A modular, accessible CSS Grid prototype application for building and previewing responsive grid layouts.
+A modular, accessible CSS Grid prototype for building and previewing responsive, device-specific layouts. Vanilla HTML/JS/CSS with zero dependencies.
 
 ## Overview
 
-This application provides an interactive interface for creating CSS Grid layouts with real-time preview across different screen sizes. It features a fully modular architecture with separation of concerns, comprehensive accessibility support, and responsive design capabilities.
+This app lets you manage a dynamic grid of items (“cells”) and preview the result for Desktop, Tablet, and Mobile. It has a Manage mode for editing and a Preview mode that renders a purely static CSS view using container queries and data-driven CSS variables.
 
 ## Features
 
-- **Interactive Grid Building**: Add and remove grid cells with automatic layout management
-- **Multi-Screen Preview**: Preview layouts across Desktop, Tablet, and Mobile views
-- **Accessibility First**: Comprehensive screen reader support, keyboard navigation, and WCAG compliance
-- **Modular Architecture**: Clean separation of concerns with dedicated modules for state, validation, UI, and components
-- **Responsive Design**: Automatic layout adjustments for different screen sizes
-- **Real-time Feedback**: Visual and auditory feedback for all user interactions
+- Manage vs Preview modes
+	- Manage: add/remove cells and rows, drag to move across columns/rows, resize horizontally (left/right) and vertically (top/bottom)
+	- Preview: static, interaction-free rendering driven by CSS only
+- Multi-row grid support: items have rowstart/rowspan; grid tracks total rows
+- Drag-and-drop movement in 2D with snapping and visual ghost, plus validity preview
+- Resizing on both sides (left/right) with cascading/nudging of neighbors; vertical resize (top/bottom)
+- Device-specific layouts (Desktop/Tablet/Mobile)
+	- Auto: fall back to a simple grid (2-col tablet, 1-col mobile)
+	- Manual: maintain a separate layout state per device (start/colspan/rowstart/rowspan/order)
+	- Union Preview: Preview mode shows the union of items across saved device states and hides/show items per-device
+- Static CSS preview powered by CSS variables, data attributes, and container queries
+- Accessibility first: keyboard navigation, ARIA live updates, high-contrast and reduced-motion support
+- Modular architecture: clear separation across core, UI, and component modules
+
+## How it works?
+
+High level approach: every grid item is a “cell” representing an Apostrophe widget. The in-browser state can be translated to Apostrophe’s Layout widget options and the Layout Columns data in the DB. We manage the layout through CSS Grid by setting each item’s coordinates and spans via CSS variables. Preview rendering is pure CSS with no JavaScript logic required at runtime.
+
+- Data model to Apostrophe mapping
+	- Item fields: id, colstart, colspan, rowstart, rowspan, order
+	- Per-device state: desktop baseline plus optional manual states for tablet and mobile
+	- Apostrophe mapping: per-device options reflect each item’s coordinates/spans (and visibility) that correspond to Layout Columns data in the DB
+- Static CSS rendering (Preview)
+	- Per-item CSS variables are emitted as inline styles: --colstart, --colspan, --rowstart, --rowspan; plus prefixed per-device variants like --tablet-colstart, --mobile-rowspan
+	- Root data attributes control auto/manual branches in CSS: data-tablet-auto="true|false", data-mobile-auto="true|false"
+	- Visibility is conveyed with data-visible-desktop|tablet|mobile="true|false" attributes on each item in Preview
+	- Container queries (to mimic our core preview feature, it would be Media queries) in `styles/components/preview.css` read wrapper width and root/device flags to statically render each device layout
+- Manage mode vs Preview mode
+	- Manage: JS updates state and mirrors it to inline CSS variables on the items so the grid updates live; non-default devices in Auto mode hide the editable grid (`#grid-container[data-auto="true"]`) to avoid editing a derived layout. A different logic will be used in Apostrophe - it should show the auto layout as a preview, but not allow editing until the user switches to Manual mode.
+	- Preview: the DOM is rebuilt as a union of device states and only static CSS decides final placement/visibility, with no JS logic needed
+
+In short: state → per-item CSS variables + per-device flags/visibility → static CSS decides the layout, which matches what Apostrophe can persist as widget options + columns data.
 
 ## Project Structure
 
 ```
 css-grid-proto/
-├── index.html                    # Main HTML entry point
-├── README.md                     # Project documentation
-├── docs/                         # Documentation files
-│   ├── app-structure.md         # Application architecture documentation
-│   └── dynamic-grid.md          # Development plan documentation
-├── src/                         # Source code
-│   ├── config/                  # Configuration files
-│   │   ├── grid-config.js       # Grid configuration object
-│   │   ├── screen-sizes.js      # Screen size definitions
-│   │   └── constants.js         # Application constants
-│   ├── core/                    # Core functionality modules
-│   │   ├── grid-state.js        # Grid state management
-│   │   ├── grid-validator.js    # Grid validation logic
-│   │   └── grid-utils.js        # Utility functions
-│   ├── ui/                      # User interface modules
-│   │   ├── dom-manager.js       # DOM manipulation
-│   │   ├── event-handlers.js    # Event handling
-│   │   ├── feedback.js          # Visual feedback functions
-│   │   └── accessibility.js    # Screen reader announcements
-│   ├── components/              # UI component modules
-│   │   ├── grid-controls.js     # Grid management controls
-│   │   ├── screen-size-controls.js # Screen size preview controls
-│   │   └── grid-status.js       # Status display component
-│   └── app.js                   # Main application entry point
-├── styles/                      # CSS files
-│   ├── base/                    # Base styles
-│   │   ├── reset.css           # CSS reset
-│   │   ├── typography.css      # Typography styles
-│   │   └── variables.css       # CSS custom properties
-│   ├── components/             # Component-specific styles
-│   │   ├── controls.css        # Control panel styles
-│   │   ├── grid.css           # Grid layout styles
-│   │   ├── buttons.css        # Button styles
-│   │   └── preview.css        # Preview wrapper styles
-│   ├── layout/                 # Layout-specific styles
-│   │   ├── responsive.css      # Responsive breakpoints
-│   │   └── screen-sizes.css    # Screen size preview modes
-│   ├── utilities/              # Utility classes
-│   │   ├── accessibility.css   # Screen reader utilities
-│   │   └── animations.css      # Animation classes
-│   └── main.css               # Main stylesheet (imports all)
-└── app.css                     # Legacy CSS file (can be removed)
-└── app.js                      # Legacy JS file (can be removed)
+├── index.html                   # Main HTML entry
+├── README.md                    # Documentation
+├── docs/
+│   └── dynamic-grid.md          # Notes and internal implementation plan
+├── src/
+│   ├── app.js                   # App entry
+│   ├── config/
+│   │   ├── constants.js         # Constants and ARIA labels
+│   │   ├── grid-config.js       # Grid configuration
+│   │   └── screen-sizes.js      # Device definitions
+│   ├── core/
+│   │   ├── event-bus.js         # App-wide events
+│   │   ├── grid-state.js        # 2D state, device states, import/export
+│   │   ├── grid-utils.js        # Helpers and stats
+│   │   └── grid-validator.js    # Validations and previews
+│   ├── ui/
+│   │   ├── accessibility.js     # Screen reader announcements
+│   │   ├── dom-manager.js       # DOM creation/updates; CSS var/data sync
+│   │   ├── drag-drop-handler.js # Drag and move (2D)
+│   │   ├── event-handlers.js    # UI event glue
+│   │   ├── feedback.js          # Visual feedback
+│   │   └── resize-handler.js    # Horizontal/vertical resizing + overlays
+│   └── components/
+│       ├── device-layout-controls.js # Device selector & auto/manual toggle
+│       ├── grid-controls.js          # Add cell/row, clear all
+│       ├── grid-status.js            # Used/remaining columns + rows
+│       ├── resize-controls.js        # Buttons UI for precise resize
+│       └── screen-size-controls.js   # Preview device buttons
+└── styles/
+		├── main.css                 # Aggregates all styles
+		├── base/
+		│   ├── reset.css
+		│   ├── typography.css
+		│   └── variables.css
+		├── components/
+		│   ├── buttons.css
+		│   ├── controls.css
+		│   ├── grid.css             # Grid container/items, overlay, handles
+		│   └── preview.css          # Static Preview via container queries
+		├── layout/
+		│   ├── responsive.css
+		│   └── screen-sizes.css     # Fallbacks for real viewport breakpoints
+		└── utilities/
+				├── accessibility.css
+				└── animations.css
 ```
 
 ## Getting Started
 
-### Prerequisites
-
-- Modern web browser with ES6 module support
-- Local web server (for module loading)
-
 ### Installation
 
-1. Clone or download the project files
-2. Serve the project using a local web server:
+- This is a “vanilla” HTML/JS/CSS project with zero dependencies.
+- Easiest way to run is the VS Code “Live Server” extension:
+	1) Install the “Live Server” extension in VS Code
+	2) Open this folder in VS Code
+	3) Right-click `index.html` → “Open with Live Server”
+
+Optional local servers (if you prefer):
 
 ```bash
-# Using Python
+# Python
 python -m http.server 8000
 
-# Using Node.js (http-server)
+# Node.js (http-server)
 npx http-server
 
-# Using PHP
+# PHP
 php -S localhost:8000
 ```
 
-3. Open `http://localhost:8000` in your browser
+Then open http://localhost:8000 in a browser.
 
 ### Usage
 
-#### Basic Operations
+- Manage mode
+	- Add Cell, Add Row, Clear All from Grid Management
+	- Drag the move handle to reposition items across columns/rows
+	- Resize using right/left handles; use top/bottom for vertical span
+	- Switch the Device layout (Desktop/Tablet/Mobile) and choose Auto or Manual; Auto hides the editable grid for that device
+- Preview mode
+	- Toggle to Preview at the top; use device buttons to view Desktop/Tablet/Mobile
+	- Rendering is CSS-only via container queries and per-device variables/attributes
 
-- **Add Cell**: Click the "Add Cell" button to add a new grid item
-- **Clear All**: Click "Clear All" to remove all grid items
-- **Screen Size Preview**: Use the screen size buttons to preview how your grid looks on different devices
+### Keyboard and Accessibility
 
-#### Keyboard Shortcuts
-
-- `A` - Add new grid cell
-- `C` - Clear all cells
-- `1` - Switch to Desktop view
-- `3` - Switch to Tablet view
-- `4` - Switch to Mobile view
-- `?` - Show keyboard shortcuts help
-
-#### Accessibility Features
-
-- Full keyboard navigation support
-- Screen reader announcements for all actions
-- High contrast mode support
-- Reduced motion preferences respected
-- Skip links for improved navigation
-- ARIA labels and live regions
+- Keyboard-friendly controls and focus styles
+- Screen reader announcements for changes (item added, resized, moved, rows updated)
+- High-contrast and reduced-motion support
 
 ## Architecture
 
-### Core Modules
-
-- **GridState**: Manages the state of grid items including adding, removing, and updating
-- **GridValidator**: Handles validation logic for grid operations and layout constraints
-- **GridUtils**: Contains utility functions for grid operations and calculations
-
-### UI Modules
-
-- **DOMManager**: Handles DOM manipulation and element creation for the grid
-- **EventHandlers**: Manages all user interactions and events
-- **Feedback**: Provides visual feedback for user interactions
-- **Accessibility**: Handles screen reader announcements and accessibility features
-
-### Components
-
-- **GridControls**: Manages grid control functionality (Add Cell, Clear All buttons)
-- **ScreenSizeControls**: Manages screen size preview controls
-- **GridStatus**: Manages grid status display (columns used/remaining)
+- Core
+	- GridState: items, rows, device states (auto/manual), import/export
+	- GridValidator: placement, resize/move previews, screen size changes
+	- GridUtils: statistics and helpers
+- UI
+	- DOMManager: DOM creation/updates, inline CSS variables/data attributes
+	- GridResizeHandler / GridDragDropHandler: interactions with ghost/overlays
+	- Accessibility/Feedback: a11y live region + visual feedback
+- Components
+	- Controls for grid, device layout, preview device switcher, item resize panel, and status
 
 ## Configuration
 
-### Grid Configuration
-
-Edit `src/config/grid-config.js` to modify:
-- Total number of columns (default: 12)
-- ID generation method
-- Validation rules
-
-### Screen Sizes
-
-Edit `src/config/screen-sizes.js` to modify:
-- Available screen size presets
-- Screen size labels and dimensions
-- Preview configurations
-
-### Constants
-
-Edit `src/config/constants.js` to modify:
-- Application constants
-- CSS class names
-- ARIA labels
-- Animation durations
+- `src/config/grid-config.js`: totalColumns, ID generation
+- `src/config/screen-sizes.js`: device labels and widths
+- `src/config/constants.js`: constants, ARIA labels, class names
 
 ## Browser Support
 
@@ -168,8 +161,6 @@ Edit `src/config/constants.js` to modify:
 - Edge 16+
 
 ## Development
-
-### Debug Mode
 
 When running on localhost, a debug helper is available:
 
@@ -181,54 +172,7 @@ window.debugGrid.export()       // Export current state
 window.debugGrid.reset()        // Reset to initial state
 ```
 
-### Extending the Application
-
-The modular architecture makes it easy to extend functionality:
-
-1. **Adding new components**: Create new files in `src/components/`
-2. **Adding new utilities**: Add functions to `src/core/grid-utils.js`
-3. **Modifying styling**: Edit relevant CSS files in `styles/`
-4. **Adding new screen sizes**: Update `src/config/screen-sizes.js`
-
-## Testing
-
-The application includes comprehensive error handling and validation:
-
-- Grid constraint validation
-- Screen size change validation
-- DOM element validation
-- State consistency checks
-
-## Performance
-
-- ES6 modules for efficient loading
-- CSS custom properties for dynamic theming
-- Optimized animations with `will-change` and GPU acceleration
-- Responsive to `prefers-reduced-motion` for better accessibility
-
-## Contributing
-
-1. Ensure new code follows the established module patterns
-2. Add JSDoc comments for all public methods
-3. Update relevant CSS files for styling changes
-4. Test accessibility features with screen readers
-5. Verify responsive behavior across different screen sizes
-
 ## License
 
 This project is provided as-is for educational and demonstration purposes.
 
-## Changelog
-
-### Version 2.0.0 (Current)
-- Complete refactoring to modular architecture
-- Enhanced accessibility support
-- Comprehensive CSS restructuring
-- Improved error handling and validation
-- Added keyboard shortcuts
-- Better responsive design
-
-### Version 1.0.0 (Legacy)
-- Initial monolithic implementation
-- Basic grid functionality
-- Simple screen size preview

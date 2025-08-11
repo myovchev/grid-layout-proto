@@ -76,7 +76,6 @@ export class DOMManager {
     element.style.setProperty("--rowspan", rowspan);
 
     // Set CSS variables for current (non-prefixed) from the active device's live state
-  element.style.setProperty("--span", item.colspan);
   element.style.setProperty("--colspan", item.colspan);
   if (typeof item.order === "number") element.style.setProperty("--order", item.order);
     if (item.start != null) element.style.setProperty("--colstart", item.start);
@@ -84,12 +83,11 @@ export class DOMManager {
     element.style.setProperty("--rowspan", item.rowspan ?? 1);
     // Also set prefixed vars for active device, if any
   try {
-      if (!suppressDevicePrefixed) {
+    if (!suppressDevicePrefixed) {
         const activeDevice = window.gridApp?.modules?.gridState?.activeDevice || "desktop";
         if (activeDevice && activeDevice !== "desktop") {
-          // Set both for compatibility
-          element.style.setProperty(`--${activeDevice}-span`, item.colspan);
-          element.style.setProperty(`--${activeDevice}-colspan`, item.colspan);
+      // Set per-device colspan only
+      element.style.setProperty(`--${activeDevice}-colspan`, item.colspan);
           if (item.start != null) element.style.setProperty(`--${activeDevice}-colstart`, item.start);
           element.style.setProperty(`--${activeDevice}-rowstart`, item.rowstart ?? 1);
           element.style.setProperty(`--${activeDevice}-rowspan`, item.rowspan ?? 1);
@@ -347,9 +345,8 @@ export class DOMManager {
     }
 
     // Update colspan if provided
-    if (properties.colspan !== undefined) {
+  if (properties.colspan !== undefined) {
       element.setAttribute("data-colspan", properties.colspan);
-      element.style.setProperty("--span", properties.colspan);
       element.style.setProperty("--colspan", properties.colspan);
 
       // Get the internal ID from the data attribute for a clean aria-label
@@ -361,10 +358,9 @@ export class DOMManager {
           `Grid item ${internalId}, row ${rstart}, spans ${properties.colspan} cols × ${rspan} rows`
         );
     // Prefixed per-device var
-      try {
+  try {
         const activeDevice = window.gridApp?.modules?.gridState?.activeDevice || "desktop";
         if (activeDevice && activeDevice !== "desktop") {
-          element.style.setProperty(`--${activeDevice}-span`, properties.colspan);
           element.style.setProperty(`--${activeDevice}-colspan`, properties.colspan);
         }
       } catch(_) {}

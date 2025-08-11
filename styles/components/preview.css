@@ -64,7 +64,7 @@
     --grid-rows: var(--tablet-rows, var(--grid-rows));
   }
   :root[data-tablet-auto="false"] .preview.preview-mode .item {
-    grid-column: var(--tablet-colstart, auto) / span var(--tablet-colspan, var(--tablet-span, 1));
+    grid-column: var(--tablet-colstart, auto) / span var(--tablet-colspan, 1);
     grid-row: var(--tablet-rowstart, auto) / span var(--tablet-rowspan, 1);
     order: var(--tablet-order, var(--order, 0));
   }
@@ -89,7 +89,7 @@
     --grid-rows: var(--mobile-rows, var(--grid-rows));
   }
   :root[data-mobile-auto="false"] .preview.preview-mode .item {
-    grid-column: var(--mobile-colstart, 1) / span var(--mobile-colspan, var(--mobile-span, 1));
+    grid-column: var(--mobile-colstart, 1) / span var(--mobile-colspan, 1);
     grid-row: var(--mobile-rowstart, auto) / span var(--mobile-rowspan, 1);
     order: var(--mobile-order, var(--order, 0));
   }
@@ -107,7 +107,7 @@
   --grid-rows: var(--desktop-rows, var(--grid-rows));
   }
   .preview.preview-mode .item {
-    grid-column: var(--colstart, auto) / span var(--colspan, var(--span, 1));
+    grid-column: var(--colstart, auto) / span var(--colspan, 1);
     grid-row: var(--rowstart, auto) / span var(--rowspan, 1);
     order: var(--desktop-order, var(--order, 0));
   }

@@ -168,7 +168,7 @@ This section extends the plan to add true multi-row support while preserving exi
 
 ### Summary of current code implications (baseline)
 - State is single-row: items use a column start property and `colspan`, no row concepts yet. For multi-row support we will standardize the column start field name to `colstart`. See `src/core/grid-state.js` and `grid-validator.js`.
-- UI and CSS are column-focused: items set `--span` and `--colstart` and use `grid-column: var(--colstart, auto) / span var(--span, 1)`; `grid-template-rows` is commented out in `styles/components/grid.css`.
+- UI and CSS are column-focused: items set `--colspan` and `--colstart` and use `grid-column: var(--colstart, auto) / span var(--colspan, 1)`; 
 - Resizing supports right and left handles (lateral only) via `GridResizeHandler` and `DOMManager`; drag/drop moves items horizontally by start line only (`GridDragDropHandler`).
 - Controls expose “Add Cell” and “Clear All” only (`GridControls`). No row actions in the event bus.
 - Movement logic is centralized enough for X-axis with reflow/nudging but assumes a 1D lane of maxColumns.
@@ -221,7 +221,7 @@ These are compatible with introducing rows by generalizing the model to 2D while
   - Keep `grid-template-columns` behavior unchanged.
 - Items
   - Add CSS variables on items: `--rowstart` and `--rowspan`.
-  - Apply `grid-row: var(--rowstart, auto) / span var(--rowspan, 1)` alongside the existing `grid-column` rule that already uses `--colstart` and `--span`.
+  - Apply `grid-row: var(--rowstart, auto) / span var(--rowspan, 1)` alongside the existing `grid-column` rule that already uses `--colstart` and `--colspan`.
   - DOM updates (`DOMManager.updateGridItemElement`) should set `data-rowstart`, `data-rowspan`, and `data-colstart`, and update corresponding CSS variables (`--rowstart`, `--rowspan`, `--colstart`).
 - Overlay
   - Extend overlay to show row guides similar to column indicators during vertical resize/move.

@@ -77,10 +77,15 @@ export class ScreenSizeControls {
       });
     });
 
-    // Setup keyboard shortcuts
+    // Setup keyboard shortcuts (preview mode only)
     document.addEventListener("keydown", (event) => {
       // Check for modifier keys to avoid conflicts
       if (event.ctrlKey || event.altKey || event.metaKey) {
+        return;
+      }
+
+      // Only in preview mode
+      if (window.gridApp && window.gridApp.mode !== "preview") {
         return;
       }
 

@@ -168,6 +168,8 @@ export const Accessibility = {
       <div class="keyboard-help-content">
         <h3>Keyboard Shortcuts</h3>
         <ul>
+          <li><kbd>M</kbd> - Manage mode</li>
+          <li><kbd>P</kbd> - Preview mode</li>
           <li><kbd>A</kbd> - Add new grid cell</li>
           <li><kbd>C</kbd> - Clear all cells</li>
           <li><kbd>1</kbd> - Switch to Desktop view</li>

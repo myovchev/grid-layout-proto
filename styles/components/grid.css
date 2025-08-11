@@ -50,7 +50,7 @@
   order: var(--order, 0);
   /* Use CSS variables for placement */
   /* Placement rules; container queries/preview may override */
-  grid-column: var(--colstart, auto) / span var(--span, 1);
+  grid-column: var(--colstart, auto) / span var(--colspan, 1);
   /* Row placement using CSS variables (multi-row support) */
   grid-row: var(--rowstart, auto) / span var(--rowspan, 1);
 }

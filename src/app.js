@@ -330,6 +330,32 @@ export class GridPrototypeApp {
           event.preventDefault();
           this.eventBus.emit(EVENTS.USER_CLEAR_ALL);
           break;
+        case "m":
+        case "M": {
+          // Switch to Manage mode
+          event.preventDefault();
+          this.setMode("manage");
+          try {
+            const manage = document.getElementById("mode-manage");
+            const preview = document.getElementById("mode-preview");
+            if (manage) manage.checked = true;
+            if (preview) preview.checked = false;
+          } catch (_) {}
+          break;
+        }
+        case "p":
+        case "P": {
+          // Switch to Preview mode
+          event.preventDefault();
+          this.setMode("preview");
+          try {
+            const manage = document.getElementById("mode-manage");
+            const preview = document.getElementById("mode-preview");
+            if (manage) manage.checked = false;
+            if (preview) preview.checked = true;
+          } catch (_) {}
+          break;
+        }
       }
     });
   }
@@ -1142,19 +1168,19 @@ export class GridPrototypeApp {
   const el = dm.createGridItemElement(rep, { suppressDevicePrefixed: true });
       // Base non-prefixed vars from desktop if available else representative
       const baseIt = info.byDevice[CONSTANTS.DEFAULT_SCREEN_SIZE] || rep;
-      el.style.setProperty("--colspan", baseIt.colspan);
-      el.style.setProperty("--span", baseIt.colspan);
+  el.style.setProperty("--colspan", baseIt.colspan);
       el.style.setProperty("--rowstart", baseIt.rowstart ?? 1);
       el.style.setProperty("--rowspan", baseIt.rowspan ?? 1);
       if (baseIt.start != null) el.style.setProperty("--colstart", baseIt.start);
       if (typeof baseIt.order === "number") el.style.setProperty("--order", baseIt.order);
 
       // Clear any stale device-prefixed vars first (desktop/tablet/mobile)
-      ["desktop", "tablet", "mobile"].forEach((dev) => {
+  ["desktop", "tablet", "mobile"].forEach((dev) => {
         const p = `--${dev}-`;
         el.style.removeProperty(p + "colstart");
         el.style.removeProperty(p + "colspan");
-        el.style.removeProperty(p + "span");
+  // Clean up legacy alias variables if present
+  el.style.removeProperty(p + "span");
         el.style.removeProperty(p + "rowstart");
         el.style.removeProperty(p + "rowspan");
         el.style.removeProperty(p + "order");
@@ -1171,20 +1197,18 @@ export class GridPrototypeApp {
         const visible = it ? true : (deviceAuto ? inDesktop : false);
         el.setAttribute(`data-visible-${dev}`, String(visible));
         const prefix = `--${dev}-`;
-        if (it) {
+  if (it) {
           if (it.start != null) el.style.setProperty(prefix + "colstart", it.start);
           el.style.setProperty(prefix + "colspan", it.colspan);
-          el.style.setProperty(prefix + "span", it.colspan);
           el.style.setProperty(prefix + "rowstart", it.rowstart ?? 1);
           el.style.setProperty(prefix + "rowspan", it.rowspan ?? 1);
           if (typeof it.order === "number") el.style.setProperty(prefix + "order", it.order);
         }
       });
       // Also set desktop-prefixed vars when desktop copy exists
-      if (inDesktop) {
+  if (inDesktop) {
         const it = info.byDevice[CONSTANTS.DEFAULT_SCREEN_SIZE];
         el.style.setProperty("--desktop-colspan", it.colspan);
-        el.style.setProperty("--desktop-span", it.colspan);
         el.style.setProperty("--desktop-rowstart", it.rowstart ?? 1);
         el.style.setProperty("--desktop-rowspan", it.rowspan ?? 1);
         if (it.start != null) el.style.setProperty("--desktop-colstart", it.start);

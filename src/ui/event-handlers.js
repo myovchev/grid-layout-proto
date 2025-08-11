@@ -268,18 +268,7 @@ export class EventHandlers {
           this.handleClearAll();
         }
         break;
-      case "1":
-      case "2":
-      case "3":
-      case "4":
-        if (
-          event.target.tagName !== "INPUT" &&
-          event.target.tagName !== "TEXTAREA"
-        ) {
-          event.preventDefault();
-          this.handleScreenSizeShortcut(event.key);
-        }
-        break;
+  // Number keys for screen-size switching are handled by ScreenSizeControls
     }
   }
 
