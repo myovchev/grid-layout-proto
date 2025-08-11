@@ -84,35 +84,6 @@
   visibility: visible;
 }
 
-
-
-/* Responsive preview adjustments */
-@media screen and (max-width: 1200px) {
-  .preview.desktop {
-    max-width: 100%;
-  }
-}
-
-@media screen and (max-width: 1000px) {
-  .preview.tablet {
-    max-width: 100%;
-  }
-}
-
-@media screen and (max-width: 480px) {
-  .preview {
-    border-left: none;
-    border-right: none;
-    border-radius: 0;
-    margin-left: calc(-1 * var(--spacing-lg));
-    margin-right: calc(-1 * var(--spacing-lg));
-  }
-  
-  .preview.mobile {
-    max-width: none;
-  }
-}
-
 /* Animation for preview transitions */
 .preview-transition-enter {
   opacity: 0;
