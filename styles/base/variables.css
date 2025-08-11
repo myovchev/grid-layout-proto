@@ -70,3 +70,9 @@
   --z-modal: 1001;
   --z-overlay: 1002;
 }
+
+/* Make preview wrapper a container for container queries */
+.preview {
+  container-type: inline-size;
+  container-name: preview;
+}

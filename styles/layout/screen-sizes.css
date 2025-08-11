@@ -1,7 +1,7 @@
 /* Screen Size Preview Mode Styles */
 
-/* Real responsive fallbacks for actual device screen sizes */
-/* These kick in when the actual viewport matches these sizes */
+/* Real responsive fallbacks for actual device screen sizes (non-preview) */
+/* In Preview mode, container queries in preview.css drive behavior based on wrapper width. */
 
 /* Tablet breakpoint */
 @media screen and (max-width: 1000px) and (min-width: 481px) {
@@ -49,35 +49,6 @@
 }
 
 
-
-/* Grid behavior in each screen size mode */
-
-/* Desktop mode - use configured columns */
-.preview.desktop .container {
-  grid-template-columns: repeat(var(--grid-columns), 1fr);
-}
-
-/* Tablet mode - force 2 columns regardless of item colspan */
-.preview.tablet .container {
-  grid-template-columns: repeat(2, 1fr);
-}
-
-.preview.tablet .item {
-  /* Override any colspan to fit 2-column layout */
-  grid-column: span 1 !important;
-  grid-row: auto !important;
-}
-
-/* Mobile mode - single column stack */
-.preview.mobile .container {
-  grid-template-columns: 1fr;
-}
-
-.preview.mobile .item {
-  /* All items take full width in mobile */
-  grid-column: 1 !important;
-  grid-row: auto !important;
-}
 
 /* Smooth transitions between screen sizes */
 .preview {

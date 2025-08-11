@@ -26,6 +26,96 @@
   border-color: var(--success-color);
 }
 
+/* Preview simple rendering: hide interactive controls within items */
+.preview.preview-mode .item {
+  cursor: default;
+}
+.preview.preview-mode .item .item-remove-btn,
+.preview.preview-mode .item .item-resize-handle,
+.preview.preview-mode .item .item-resize-handle-left,
+.preview.preview-mode .item .item-resize-handle-top,
+.preview.preview-mode .item .item-resize-handle-bottom,
+.preview.preview-mode .item .item-move-handle,
+.preview.preview-mode .item .resize-controls-panel,
+.preview.preview-mode .item .item-resize-toggle-btn {
+  display: none !important;
+}
+.preview.preview-mode .empty-grid-message,
+.preview.preview-mode .grid-overlay,
+.preview.preview-mode .drag-ghost {
+  display: none !important;
+}
+
+/* Container Queries for per-device preview (static CSS, driven by container width and data attributes) */
+@container preview (min-width: 481px) and (max-width: 1000px) {
+  /* Tablet region: branch by auto/manual flag on :root */
+  /* Auto mode: ignore device vars, just 2 per row */
+  :root[data-tablet-auto="true"] .preview.preview-mode .container {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  :root[data-tablet-auto="true"] .preview.preview-mode .item {
+    grid-column: auto / span 1;
+    grid-row: auto / span 1;
+    order: var(--order, 0);
+  }
+  /* Manual mode: use configured columns and device vars */
+  :root[data-tablet-auto="false"] .preview.preview-mode .container {
+    grid-template-columns: repeat(var(--grid-columns), 1fr);
+    --grid-rows: var(--tablet-rows, var(--grid-rows));
+  }
+  :root[data-tablet-auto="false"] .preview.preview-mode .item {
+    grid-column: var(--tablet-colstart, auto) / span var(--tablet-colspan, var(--tablet-span, 1));
+    grid-row: var(--tablet-rowstart, auto) / span var(--tablet-rowspan, 1);
+    order: var(--tablet-order, var(--order, 0));
+  }
+  /* Hide items not visible on tablet */
+  .preview.preview-mode .item[data-visible-tablet="false"] { display: none; }
+}
+
+@container preview (max-width: 480px) {
+  /* Mobile region: branch by auto/manual flag on :root */
+  /* Auto mode: ignore device vars, 1 per row */
+  :root[data-mobile-auto="true"] .preview.preview-mode .container {
+    grid-template-columns: 1fr;
+  }
+  :root[data-mobile-auto="true"] .preview.preview-mode .item {
+    grid-column: auto / span 1;
+    grid-row: auto / span 1;
+    order: var(--order, 0);
+  }
+  /* Manual mode: use configured columns and device vars */
+  :root[data-mobile-auto="false"] .preview.preview-mode .container {
+    grid-template-columns: repeat(var(--grid-columns), 1fr);
+    --grid-rows: var(--mobile-rows, var(--grid-rows));
+  }
+  :root[data-mobile-auto="false"] .preview.preview-mode .item {
+    grid-column: var(--mobile-colstart, 1) / span var(--mobile-colspan, var(--mobile-span, 1));
+    grid-row: var(--mobile-rowstart, auto) / span var(--mobile-rowspan, 1);
+    order: var(--mobile-order, var(--order, 0));
+  }
+  /* Hide items not visible on mobile */
+  .preview.preview-mode .item[data-visible-mobile="false"] { display: none; }
+}
+
+/* Auto vs manual: If no device-prefixed variables exist (auto), fallbacks above take effect */
+
+/* Default desktop region: use configured columns and current live vars */
+@container preview (min-width: 1001px) {
+  .preview.preview-mode .container {
+    grid-template-columns: repeat(var(--grid-columns), 1fr);
+  /* If manual desktop baseline defines rows, expose it */
+  --grid-rows: var(--desktop-rows, var(--grid-rows));
+  }
+  .preview.preview-mode .item {
+    grid-column: var(--colstart, auto) / span var(--colspan, var(--span, 1));
+    grid-row: var(--rowstart, auto) / span var(--rowspan, 1);
+    order: var(--desktop-order, var(--order, 0));
+  }
+  /* Hide items not visible on desktop */
+  .preview.preview-mode .item[data-visible-desktop="false"] { display: none; }
+}
+
+
 /* Preview states */
 .preview.loading {
   opacity: 0.7;

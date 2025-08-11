@@ -52,7 +52,8 @@ export class DOMManager {
    * @param {Object} item - Grid item object
    * @returns {HTMLElement} Created DOM element
    */
-  createGridItemElement(item) {
+  createGridItemElement(item, options = {}) {
+    const { suppressDevicePrefixed = false } = options;
     const element = document.createElement("div");
     element.className = "item";
     element.setAttribute("data-id", item.id);
@@ -77,19 +78,23 @@ export class DOMManager {
     // Set CSS variables for current (non-prefixed) from the active device's live state
   element.style.setProperty("--span", item.colspan);
   element.style.setProperty("--colspan", item.colspan);
+  if (typeof item.order === "number") element.style.setProperty("--order", item.order);
     if (item.start != null) element.style.setProperty("--colstart", item.start);
     element.style.setProperty("--rowstart", item.rowstart ?? 1);
     element.style.setProperty("--rowspan", item.rowspan ?? 1);
     // Also set prefixed vars for active device, if any
   try {
-      const activeDevice = window.gridApp?.modules?.gridState?.activeDevice || "desktop";
-      if (activeDevice && activeDevice !== "desktop") {
-        // Set both for compatibility
-        element.style.setProperty(`--${activeDevice}-span`, item.colspan);
-        element.style.setProperty(`--${activeDevice}-colspan`, item.colspan);
-        if (item.start != null) element.style.setProperty(`--${activeDevice}-colstart`, item.start);
-        element.style.setProperty(`--${activeDevice}-rowstart`, item.rowstart ?? 1);
-        element.style.setProperty(`--${activeDevice}-rowspan`, item.rowspan ?? 1);
+      if (!suppressDevicePrefixed) {
+        const activeDevice = window.gridApp?.modules?.gridState?.activeDevice || "desktop";
+        if (activeDevice && activeDevice !== "desktop") {
+          // Set both for compatibility
+          element.style.setProperty(`--${activeDevice}-span`, item.colspan);
+          element.style.setProperty(`--${activeDevice}-colspan`, item.colspan);
+          if (item.start != null) element.style.setProperty(`--${activeDevice}-colstart`, item.start);
+          element.style.setProperty(`--${activeDevice}-rowstart`, item.rowstart ?? 1);
+          element.style.setProperty(`--${activeDevice}-rowspan`, item.rowspan ?? 1);
+          if (typeof item.order === "number") element.style.setProperty(`--${activeDevice}-order`, item.order);
+        }
       }
     } catch (_) { /* no-op */ }
 
@@ -647,10 +652,13 @@ export class DOMManager {
     }
 
     // Update preview wrapper class
-    this.preview.className = `preview ${screenSize}`;
+    if (this.preview) {
+      const sizes = ["desktop", "tablet", "mobile"];
+      this.preview.classList.remove(...sizes);
+      this.preview.classList.add(screenSize);
+    }
 
-  // Update CSS variables based on screen size
-  this.updateGridColumns(screenSize);
+  // In new preview model, CSS handles columns via container queries; no JS mutation needed
   }
 
   /**
@@ -658,14 +666,9 @@ export class DOMManager {
    * @param {string} screenSize - Current screen size
    */
   updateGridColumns(screenSize) {
-    if (screenSize === "tablet") {
-  this.gridContainer.style.setProperty("--grid-columns", "2");
-    } else if (screenSize === "mobile") {
-  this.gridContainer.style.setProperty("--grid-columns", "1");
-    } else {
-  const cols = String(gridConfig.totalColumns);
-  this.gridContainer.style.setProperty("--grid-columns", cols);
-    }
+    // Deprecated; kept for backward compatibility
+    const cols = String(gridConfig.totalColumns);
+    this.gridContainer.style.setProperty("--grid-columns", cols);
   }
 
   /**

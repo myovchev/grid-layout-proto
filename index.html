@@ -10,7 +10,16 @@
 
 <body>
   <div class="controls">
-    <h3>Screen Size Preview</h3>
+    <div class="mode-switch" role="radiogroup" aria-label="Mode">
+      <label class="mode-option">
+        <input type="radio" name="ui-mode" id="mode-manage" value="manage" checked>
+        <span>Manage</span>
+      </label>
+      <label class="mode-option">
+        <input type="radio" name="ui-mode" id="mode-preview" value="preview">
+        <span>Preview</span>
+      </label>
+    </div>
     <div class="size-buttons">
       <button class="size-btn active" data-size="desktop">Desktop</button>
       <button class="size-btn" data-size="tablet">Tablet</button>

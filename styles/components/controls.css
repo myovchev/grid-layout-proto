@@ -16,6 +16,31 @@
   font-size: var(--font-size-lg);
 }
 
+/* Mode switch */
+.mode-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: var(--spacing-md);
+}
+.mode-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  background: var(--surface-color);
+}
+.mode-option input {
+  accent-color: var(--primary-color);
+}
+
+/* Visibility helpers for modes */
+.hidden { display: none !important; }
+.manage-only {}
+.preview-only {}
+
 /* Size buttons container */
 .size-buttons {
   display: flex;

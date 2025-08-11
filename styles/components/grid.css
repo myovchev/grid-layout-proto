@@ -23,6 +23,12 @@
   overflow: visible; /* Allow resize handles to extend outside */
 }
 
+/* Manage-mode only: hide grid when a non-default device is set to auto layout */
+/* We detect manage mode by absence of .preview-mode on the wrapper */
+.preview:not(.preview-mode) #grid-container[data-auto="true"] {
+  display: none;
+}
+
 /* Grid items */
 .item {
   background-color: var(--primary-color);
@@ -43,9 +49,7 @@
   /* Control grid auto-placement processing order without DOM reordering */
   order: var(--order, 0);
   /* Use CSS variables for placement */
-  /* Default: auto placement with span */
-  grid-column: span var(--span, 1);
-  /* If --colstart is provided, start at that line and span accordingly */
+  /* Placement rules; container queries/preview may override */
   grid-column: var(--colstart, auto) / span var(--span, 1);
   /* Row placement using CSS variables (multi-row support) */
   grid-row: var(--rowstart, auto) / span var(--rowspan, 1);

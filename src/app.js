@@ -40,6 +40,7 @@ export class GridPrototypeApp {
     this.isInitialized = false;
     this.components = {};
     this.modules = {};
+  this.mode = "manage"; // manage | preview
 
     // Initialize event bus first
     this.eventBus = new EventBus();
@@ -159,6 +160,13 @@ export class GridPrototypeApp {
     this.eventBus.on(EVENTS.USER_REMOVE_ITEM, (data) =>
       this.handleRemoveItem(data.itemId)
     );
+    // Mode switch
+    document.getElementById("mode-manage")?.addEventListener("change", (e) => {
+      if (e.target.checked) this.setMode("manage");
+    });
+    document.getElementById("mode-preview")?.addEventListener("change", (e) => {
+      if (e.target.checked) this.setMode("preview");
+    });
     this.eventBus.on(EVENTS.USER_CHANGE_SCREEN_SIZE, (data) =>
       this.handleScreenSizeChange(data.newSize)
     );
@@ -190,6 +198,107 @@ export class GridPrototypeApp {
     this.setupGlobalKeyboardShortcuts();
 
     console.log("Business logic event handlers setup completed");
+  }
+
+  /**
+   * Switch Manage/Preview mode
+   */
+  setMode(mode) {
+    if (mode === this.mode) return;
+    this.mode = mode;
+    const isPreview = mode === "preview";
+    // Toggle visibility: in Manage -> hide screen preview UI; in Preview -> hide Grid Management
+    const controls = document.querySelector(".controls");
+    const gridControls = document.querySelector(".grid-controls");
+    const sizeButtons = document.querySelector(".size-buttons");
+    const currentLabelWrap = document.querySelector(".current-size");
+    if (isPreview) {
+      // Show screen preview UI
+  if (sizeButtons) { sizeButtons.classList.remove("hidden"); sizeButtons.removeAttribute("aria-hidden"); }
+  if (currentLabelWrap) { currentLabelWrap.classList.remove("hidden"); currentLabelWrap.removeAttribute("aria-hidden"); }
+      // Hide grid management section
+      gridControls?.classList.add("hidden");
+      // Switch preview container to simple rendering (hide item controls via CSS class)
+  const previewEl = document.getElementById("preview");
+  previewEl?.classList.add("preview-mode");
+  // Ensure grid container is visible in preview
+  const container = document.getElementById("grid-container");
+  if (container) container.style.display = "grid";
+  // Allow container queries to control rows in preview; remove inline rows var
+  try { container?.style.removeProperty("--grid-rows"); } catch(_) {}
+  // Remove manage-mode auto visibility flag in preview
+  try { container?.removeAttribute("data-auto"); } catch(_) {}
+
+  // Reset preview device to default on entering Preview
+      this.handleScreenSizeChange(CONSTANTS.DEFAULT_SCREEN_SIZE);
+      try {
+        // If we're currently on the default device in Manage mode, snapshot it so preview uses the latest desktop baseline
+        const st = this.modules.gridState;
+        if (st.isDefaultDevice(st.activeDevice)) {
+          st.saveDefaultBaseFromCurrent();
+        }
+        // Also, if currently on a non-default manual device, persist its live state before building preview
+        if (!st.isDefaultDevice(st.activeDevice) && st.getDeviceAuto(st.activeDevice) === false) {
+          st.saveCurrentToDevice(st.activeDevice);
+        }
+      } catch (_) {}
+      // Build union-based preview DOM and expose device CSS vars
+      try {
+        this.emitDeviceCSSVariables();
+        this.renderPreviewUnion();
+      } catch (_) {}
+      try {
+        const sizes = ["desktop", "tablet", "mobile"];
+        const previewEl2 = document.getElementById("preview");
+        previewEl2?.classList.remove(...sizes);
+        previewEl2?.classList.add(CONSTANTS.DEFAULT_SCREEN_SIZE);
+        const btns = document.querySelectorAll('.size-btn');
+        btns.forEach(b => b.classList.remove(CONSTANTS.CSS_CLASSES.ACTIVE));
+        document.querySelector(`.size-btn[data-size="${CONSTANTS.DEFAULT_SCREEN_SIZE}"]`)?.classList.add(CONSTANTS.CSS_CLASSES.ACTIVE);
+        const cfg = this.components.screenControls?.screenSizes?.[CONSTANTS.DEFAULT_SCREEN_SIZE];
+        if (cfg) document.getElementById('current-size-label').textContent = `${cfg.label} (${cfg.width})`;
+        if (this.components.screenControls) this.components.screenControls.currentSize = CONSTANTS.DEFAULT_SCREEN_SIZE;
+      } catch(_) {}
+    } else {
+      // Hide screen preview UI in manage mode
+  if (sizeButtons) { sizeButtons.classList.add("hidden"); sizeButtons.setAttribute("aria-hidden", "true"); }
+  if (currentLabelWrap) { currentLabelWrap.classList.add("hidden"); currentLabelWrap.setAttribute("aria-hidden", "true"); }
+      // Show grid management
+      gridControls?.classList.remove("hidden");
+      const previewEl = document.getElementById("preview");
+      previewEl?.classList.remove("preview-mode");
+      // Reset preview to default device visually
+      if (previewEl) {
+        previewEl.classList.remove("mobile", "tablet");
+        previewEl.classList.add(CONSTANTS.DEFAULT_SCREEN_SIZE);
+      }
+      // Reset UI label and active button to default
+      try {
+        const btns = document.querySelectorAll('.size-btn');
+        btns.forEach(b => b.classList.remove(CONSTANTS.CSS_CLASSES.ACTIVE));
+        const defBtn = document.querySelector(`.size-btn[data-size="${CONSTANTS.DEFAULT_SCREEN_SIZE}"]`);
+        defBtn?.classList.add(CONSTANTS.CSS_CLASSES.ACTIVE);
+        const label = document.getElementById('current-size-label');
+        const cfg = this.components.screenControls?.screenSizes?.[CONSTANTS.DEFAULT_SCREEN_SIZE];
+        if (label && cfg) label.textContent = `${cfg.label} (${cfg.width})`;
+        // Update internal current size in the component for consistency
+        if (this.components.screenControls) {
+          this.components.screenControls.currentSize = CONSTANTS.DEFAULT_SCREEN_SIZE;
+        }
+      } catch(_) {}
+
+      // Force switch active device layout back to default on entering Manage mode
+      try {
+        this.handleChangeDeviceLayout(CONSTANTS.DEFAULT_SCREEN_SIZE);
+      } catch (_) {}
+      // Restore inline rows var for manage interactions
+      try {
+        const gc = document.getElementById("grid-container");
+        if (gc) gc.style.setProperty("--grid-rows", String(this.modules.gridState.totalRows || 1));
+      } catch(_) {}
+    }
+    // Update ARIA announcement
+    this.modules.accessibility?.announceToScreenReader(isPreview ? "Preview mode enabled" : "Manage mode enabled");
   }
 
   /**
@@ -262,11 +371,17 @@ export class GridPrototypeApp {
         this.modules.domManager.showEmptyMessage();
       }
 
-      // Set initial screen size
+  // Set initial screen size
       const preview = document.getElementById("preview");
       if (preview) {
         preview.className = `preview ${CONSTANTS.DEFAULT_SCREEN_SIZE}`;
       }
+
+  // Default Manage mode: hide Screen Size Preview buttons/label
+  document.querySelector(".size-buttons")?.classList.add("hidden");
+  document.querySelector(".current-size")?.classList.add("hidden");
+
+  // Preview is class/width-driven; no variable mutations needed
 
       // Add debug helper in development
       this.setupDebugHelper();
@@ -297,6 +412,8 @@ export class GridPrototypeApp {
       throw error;
     }
   }
+
+  
 
   /**
    * Setup global error handling
@@ -366,6 +483,7 @@ export class GridPrototypeApp {
    * Handle adding a new cell
    */
   handleAddCell() {
+  if (this.mode === "preview") return; // freeze in preview
     if (this.isActiveDeviceAuto()) {
       return; // ignore mutations in auto layout mode
     }
@@ -437,6 +555,7 @@ export class GridPrototypeApp {
    * Handle adding a new row
    */
   handleAddRow() {
+  if (this.mode === "preview") return;
   if (this.isActiveDeviceAuto()) return;
     const newTotal = this.modules.gridState.addRow();
     this.modules.domManager.updateGridRows(newTotal);
@@ -455,6 +574,7 @@ export class GridPrototypeApp {
    * Handle clearing all cells
    */
   handleClearAll() {
+  if (this.mode === "preview") return;
   if (this.isActiveDeviceAuto()) return;
     try {
   const hadItems = this.modules.gridState.totalItems > 0;
@@ -496,6 +616,7 @@ export class GridPrototypeApp {
    * @param {string} itemId - ID of item to remove
    */
   handleRemoveItem(itemId) {
+  if (this.mode === "preview") return;
   if (this.isActiveDeviceAuto()) return;
     try {
       const removedItem = this.modules.gridState.removeItem(itemId);
@@ -531,6 +652,7 @@ export class GridPrototypeApp {
    * @param {number} newColspan - New column span value
    */
   handleResizeItem(itemId, newColspan) {
+  if (this.mode === "preview") return;
   if (this.isActiveDeviceAuto()) return;
     try {
       const item = this.modules.gridState.getItem(itemId);
@@ -601,6 +723,7 @@ export class GridPrototypeApp {
    * Handle moving an item to a new start line
    */
   handleMoveItem(itemId, targetStart, targetRow, previewFromDrag) {
+  if (this.mode === "preview") return;
   if (this.isActiveDeviceAuto()) return;
     try {
   // Prefer 2D preview from drag phase if provided; otherwise compute fresh
@@ -693,6 +816,8 @@ export class GridPrototypeApp {
    */
   handleScreenSizeChange(newSize) {
     try {
+  // Only allow preview device switching in Preview mode
+  if (this.mode !== "preview") return;
       const validation =
         this.modules.validator.validateScreenSizeChange(newSize);
       if (!validation.valid) {
@@ -801,6 +926,19 @@ export class GridPrototypeApp {
     this.eventBus.emit(EVENTS.DEVICE_LAYOUT_CHANGED, { device, isDefault, autoEnabled });
     // Update other components
     this.updateAllComponents();
+    // Keep preview union in sync if user switches device layout while in preview
+    if (this.mode === "preview") {
+      // Persist default baseline and any active manual state before re-emitting
+      try {
+        if (state.isDefaultDevice(state.activeDevice)) {
+          state.saveDefaultBaseFromCurrent();
+        } else if (state.getDeviceAuto(state.activeDevice) === false) {
+          state.saveCurrentToDevice(state.activeDevice);
+        }
+      } catch(_) {}
+      this.emitDeviceCSSVariables();
+      this.renderPreviewUnion();
+    }
   }
 
   handleToggleDeviceAuto(device, enabled) {
@@ -821,6 +959,11 @@ export class GridPrototypeApp {
       }
       // Refresh components
       this.updateAllComponents();
+      // If in preview, rebuild union to reflect new auto/manual flags immediately
+      if (this.mode === "preview") {
+        this.emitDeviceCSSVariables();
+        this.renderPreviewUnion();
+      }
     }
   }
 
@@ -831,8 +974,8 @@ export class GridPrototypeApp {
     const auto = isDefault ? false : state.getDeviceAuto(device);
     const container = document.getElementById("grid-container");
     if (!container) return;
-    // Auto-layout enabled on non-default -> hide grid container entirely
-    container.style.display = (!isDefault && auto) ? "none" : "grid";
+  // Expose manage-mode auto flag via data attribute instead of inline display
+  container.setAttribute("data-auto", String(!isDefault && !!auto));
     // Reflect active device via data attribute when manual and non-default
     if (!isDefault && !auto) {
       container.setAttribute("data-device", device);
@@ -847,17 +990,26 @@ export class GridPrototypeApp {
     // Emit CSS variables for all device states if state exists and not auto
     const root = document.documentElement;
     const state = this.modules.gridState;
-    const devices = Object.keys(screenSizes);
+  const devices = Object.keys(screenSizes);
+    // Expose auto flags as root data attributes for CSS branching in preview
     devices.forEach((dev) => {
-      const entry = state.deviceStates?.[dev];
+      if (dev === CONSTANTS.DEFAULT_SCREEN_SIZE) return;
+      const auto = state.getDeviceAuto(dev);
+      root.setAttribute(`data-${dev}-auto`, String(!!auto));
+    });
+    devices.forEach((dev) => {
       const prefix = `--${dev}-`;
-      // Clear any previous vars for this device first
       root.style.removeProperty(prefix + "rows");
-      // For item-level vars, they are set per element, so here we only expose container-level like rows
+      if (dev === CONSTANTS.DEFAULT_SCREEN_SIZE) {
+        const d = state.defaultBaseState;
+        const rows = Math.max(1, (d && d.totalRows) || 1);
+        root.style.setProperty(prefix + "rows", String(rows));
+        return;
+      }
+      const entry = state.deviceStates?.[dev];
       if (entry && entry.state && entry.auto === false) {
         const rows = Math.max(1, entry.state.totalRows || 1);
         root.style.setProperty(prefix + "rows", String(rows));
-        // Note: per-item vars will be set on each item element via rebuildDOMFromState when device active.
       }
     });
     // Additionally, expose per-item prefixed vars for all devices on current DOM
@@ -878,6 +1030,18 @@ export class GridPrototypeApp {
     // Build a lookup map per device for quick item prop access
     const deviceMaps = {};
     devices.forEach((dev) => {
+      if (dev === CONSTANTS.DEFAULT_SCREEN_SIZE) {
+        // Desktop comes from the saved default baseline
+        const base = state.defaultBaseState;
+        if (base && Array.isArray(base.items)) {
+          const map = new Map();
+          (base.items || []).forEach((it) => map.set(it.id, it));
+          deviceMaps[dev] = map;
+        } else {
+          deviceMaps[dev] = null;
+        }
+        return;
+      }
       const entry = state.deviceStates?.[dev];
       if (entry && entry.state && entry.auto === false) {
         const map = new Map();
@@ -901,6 +1065,11 @@ export class GridPrototypeApp {
             el.style.setProperty(prefix + "span", it.colspan); // back-compat
             el.style.setProperty(prefix + "rowstart", it.rowstart ?? 1);
             el.style.setProperty(prefix + "rowspan", it.rowspan ?? 1);
+            if (typeof it.order === "number") {
+              el.style.setProperty(prefix + "order", it.order);
+            } else {
+              el.style.removeProperty(prefix + "order");
+            }
           } else {
             // Item not present in that device's state; clear to avoid stale
             el.style.removeProperty(prefix + "colstart");
@@ -908,6 +1077,7 @@ export class GridPrototypeApp {
             el.style.removeProperty(prefix + "span");
             el.style.removeProperty(prefix + "rowstart");
             el.style.removeProperty(prefix + "rowspan");
+            el.style.removeProperty(prefix + "order");
           }
         } else {
           // No manual state for this device; ensure vars are cleared
@@ -916,9 +1086,117 @@ export class GridPrototypeApp {
           el.style.removeProperty(prefix + "span");
           el.style.removeProperty(prefix + "rowstart");
           el.style.removeProperty(prefix + "rowspan");
+          el.style.removeProperty(prefix + "order");
         }
       });
     });
+  }
+
+  /**
+   * Build the preview DOM as a union of all distinct items across default and manual device layouts.
+   * Does not mutate application state. Only used in Preview mode.
+   */
+  renderPreviewUnion() {
+    const dm = this.modules.domManager;
+    const st = this.modules.gridState;
+    // Clear container first
+    dm.clearGrid();
+
+    // Gather union of items: start with default baseline (desktop), then manual device states
+    const unionMap = new Map(); // id -> { byDevice: {desktop|tablet|mobile: item}, representative: item }
+    const devices = Object.keys(screenSizes);
+
+    // Helper to add items for a device
+    const addDeviceItems = (dev, items) => {
+      (items || []).forEach((it) => {
+        let entry = unionMap.get(it.id);
+        if (!entry) {
+          entry = { byDevice: {}, representative: null };
+          unionMap.set(it.id, entry);
+        }
+        entry.byDevice[dev] = it;
+        // Prefer desktop as representative; else first seen
+        if (!entry.representative || dev === CONSTANTS.DEFAULT_SCREEN_SIZE) {
+          entry.representative = it;
+        }
+      });
+    };
+
+    // Desktop baseline
+    const base = st.defaultBaseState;
+    if (base && Array.isArray(base.items)) addDeviceItems(CONSTANTS.DEFAULT_SCREEN_SIZE, base.items);
+    // Manual devices
+    devices.forEach((dev) => {
+      if (dev === CONSTANTS.DEFAULT_SCREEN_SIZE) return;
+      const entry = st.deviceStates?.[dev];
+      if (entry && entry.state && entry.auto === false) {
+        addDeviceItems(dev, entry.state.items || []);
+      }
+    });
+
+    // Create DOM elements for union entries
+    for (const [id, info] of unionMap.entries()) {
+      const rep = info.representative;
+      if (!rep) continue;
+  // Avoid leaking active-device-prefixed vars from Manage mode into preview union items
+  const el = dm.createGridItemElement(rep, { suppressDevicePrefixed: true });
+      // Base non-prefixed vars from desktop if available else representative
+      const baseIt = info.byDevice[CONSTANTS.DEFAULT_SCREEN_SIZE] || rep;
+      el.style.setProperty("--colspan", baseIt.colspan);
+      el.style.setProperty("--span", baseIt.colspan);
+      el.style.setProperty("--rowstart", baseIt.rowstart ?? 1);
+      el.style.setProperty("--rowspan", baseIt.rowspan ?? 1);
+      if (baseIt.start != null) el.style.setProperty("--colstart", baseIt.start);
+      if (typeof baseIt.order === "number") el.style.setProperty("--order", baseIt.order);
+
+      // Clear any stale device-prefixed vars first (desktop/tablet/mobile)
+      ["desktop", "tablet", "mobile"].forEach((dev) => {
+        const p = `--${dev}-`;
+        el.style.removeProperty(p + "colstart");
+        el.style.removeProperty(p + "colspan");
+        el.style.removeProperty(p + "span");
+        el.style.removeProperty(p + "rowstart");
+        el.style.removeProperty(p + "rowspan");
+        el.style.removeProperty(p + "order");
+      });
+
+      // Set per-device variables and visibility hints
+      const inDesktop = Boolean(info.byDevice[CONSTANTS.DEFAULT_SCREEN_SIZE]);
+      el.setAttribute("data-visible-desktop", String(inDesktop));
+      devices.forEach((dev) => {
+        if (dev === CONSTANTS.DEFAULT_SCREEN_SIZE) return;
+        const it = info.byDevice[dev];
+        const entry = st.deviceStates?.[dev];
+        const deviceAuto = !entry || entry.auto !== false; // auto or undefined -> fallback to desktop
+        const visible = it ? true : (deviceAuto ? inDesktop : false);
+        el.setAttribute(`data-visible-${dev}`, String(visible));
+        const prefix = `--${dev}-`;
+        if (it) {
+          if (it.start != null) el.style.setProperty(prefix + "colstart", it.start);
+          el.style.setProperty(prefix + "colspan", it.colspan);
+          el.style.setProperty(prefix + "span", it.colspan);
+          el.style.setProperty(prefix + "rowstart", it.rowstart ?? 1);
+          el.style.setProperty(prefix + "rowspan", it.rowspan ?? 1);
+          if (typeof it.order === "number") el.style.setProperty(prefix + "order", it.order);
+        }
+      });
+      // Also set desktop-prefixed vars when desktop copy exists
+      if (inDesktop) {
+        const it = info.byDevice[CONSTANTS.DEFAULT_SCREEN_SIZE];
+        el.style.setProperty("--desktop-colspan", it.colspan);
+        el.style.setProperty("--desktop-span", it.colspan);
+        el.style.setProperty("--desktop-rowstart", it.rowstart ?? 1);
+        el.style.setProperty("--desktop-rowspan", it.rowspan ?? 1);
+        if (it.start != null) el.style.setProperty("--desktop-colstart", it.start);
+        if (typeof it.order === "number") el.style.setProperty("--desktop-order", it.order);
+      }
+    }
+
+  // Do not set inline --grid-rows here; container queries will set per-device via CSS vars
+    // Announce state change for any listeners (purely visual here)
+    this.eventBus.emit(EVENTS.GRID_STATE_CHANGED);
+  // Final pass: ensure per-device prefixed vars reflect saved states precisely
+  this._syncPerItemDevicePrefixedVars();
   }
 
   rebuildDOMFromState() {
