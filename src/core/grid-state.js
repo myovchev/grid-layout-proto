@@ -18,6 +18,19 @@ export class GridState {
     this.currentScreenSize = "desktop";
   // Phase 6: multi-row support
   this.totalRows = 1;
+  // Device layout states (per breakpoint) independent of preview
+  // Structure: {
+  //   [deviceName]: { auto: boolean, state: { items, nextInternalId, totalRows, config? } }
+  // }
+  this.deviceStates = {}; // store only non-default devices
+  this.activeDevice = "desktop"; // current device layout selection
+    // Keep a baseline copy of the default (desktop) state to restore when switching back
+    this.defaultBaseState = {
+      items: [],
+      nextInternalId: 1,
+      totalRows: 1,
+      config: { totalColumns: gridConfig.totalColumns },
+    };
   }
 
   /**
@@ -349,6 +362,9 @@ export class GridState {
   totalRows: this.totalRows,
       timestamp: Date.now(),
       config: { ...gridConfig },
+      activeDevice: this.activeDevice,
+      deviceStates: JSON.parse(JSON.stringify(this.deviceStates || {})),
+  defaultBaseState: JSON.parse(JSON.stringify(this.defaultBaseState || {})),
     };
   }
 
@@ -361,6 +377,9 @@ export class GridState {
     this.nextInternalId = state.nextInternalId || 1;
     this.currentScreenSize = state.currentScreenSize || "desktop";
     this.totalRows = Math.max(1, state.totalRows || 1);
+  this.activeDevice = state.activeDevice || this.activeDevice || "desktop";
+  this.deviceStates = state.deviceStates ? { ...state.deviceStates } : (this.deviceStates || {});
+  this.defaultBaseState = state.defaultBaseState ? { ...state.defaultBaseState } : this.defaultBaseState;
     // Update grid config if provided
     if (state.config && state.config.totalColumns) {
       gridConfig.totalColumns = state.config.totalColumns;
@@ -379,6 +398,93 @@ export class GridState {
     this.reorderByStart();
     this.validateGridConstraints();
     console.log("Imported grid state:", this.exportState());
+  }
+
+  // ---------- Device layout management ----------
+  isDefaultDevice(device) {
+    return (device || this.activeDevice) === "desktop"; // default stays desktop for now
+  }
+
+  setActiveDevice(device) {
+    this.activeDevice = device;
+  }
+
+  setDeviceAuto(device, enabled) {
+    if (this.isDefaultDevice(device)) return; // no auto for default
+    if (!this.deviceStates[device]) this.deviceStates[device] = { auto: true, state: null };
+    this.deviceStates[device].auto = !!enabled;
+  }
+
+  getDeviceAuto(device) {
+  if (this.isDefaultDevice(device)) return false; // default has no auto control
+  const entry = this.deviceStates[device];
+  // Default to auto=true for non-default devices until explicitly turned off
+  if (!entry || typeof entry.auto === "undefined") return true;
+  return !!entry.auto;
+  }
+
+  saveCurrentToDevice(device) {
+    if (this.isDefaultDevice(device)) return; // default is the live state already
+    this.deviceStates[device] = this.deviceStates[device] || { auto: true, state: null };
+    this.deviceStates[device].state = {
+      items: JSON.parse(JSON.stringify(this.items)),
+      nextInternalId: this.nextInternalId,
+      totalRows: this.totalRows,
+      config: { totalColumns: gridConfig.totalColumns },
+    };
+  }
+
+  loadDeviceState(device, options = { fallbackToDefaultCopy: false }) {
+    if (this.isDefaultDevice(device)) return; // no-op
+    const entry = this.deviceStates[device];
+    if (entry && entry.state && !entry.auto) {
+      // Apply recorded state
+      this.items = (entry.state.items || []).map((it) => ({ ...it }));
+      this.nextInternalId = entry.state.nextInternalId || 1;
+      this.totalRows = Math.max(1, entry.state.totalRows || 1);
+      this.reorderByStart();
+      return true;
+    }
+    if (options.fallbackToDefaultCopy) {
+  // Copy from saved default base state
+  this.cloneDefaultToDevice(device);
+      return true;
+    }
+    return false;
+  }
+
+  hasDeviceState(device) {
+    return !!this.deviceStates[device]?.state;
+  }
+
+  // ---- Default base state helpers ----
+  saveDefaultBaseFromCurrent() {
+    this.defaultBaseState = {
+      items: JSON.parse(JSON.stringify(this.items)),
+      nextInternalId: this.nextInternalId,
+      totalRows: this.totalRows,
+      config: { totalColumns: gridConfig.totalColumns },
+    };
+  }
+
+  loadDefaultBaseToCurrent() {
+    const d = this.defaultBaseState || { items: [], nextInternalId: 1, totalRows: 1 };
+    this.items = (d.items || []).map((it) => ({ ...it }));
+    this.nextInternalId = d.nextInternalId || 1;
+    this.totalRows = Math.max(1, d.totalRows || 1);
+    this.reorderByStart();
+  }
+
+  cloneDefaultToDevice(device) {
+    if (this.isDefaultDevice(device)) return;
+    this.deviceStates[device] = this.deviceStates[device] || { auto: true, state: null };
+    const d = this.defaultBaseState || { items: [], nextInternalId: 1, totalRows: 1 };
+    this.deviceStates[device].state = {
+      items: JSON.parse(JSON.stringify(d.items || [])),
+      nextInternalId: d.nextInternalId || 1,
+      totalRows: Math.max(1, d.totalRows || 1),
+      config: { totalColumns: gridConfig.totalColumns },
+    };
   }
 
   // ---------- Phase 5 helpers: intervals, gaps, placement ----------

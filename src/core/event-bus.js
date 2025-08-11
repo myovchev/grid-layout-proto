@@ -128,4 +128,9 @@ export const EVENTS = {
   USER_ADD_ROW: "user:add:row",
   GRID_ROW_ADDED: "grid:row:added",
   GRID_ROWS_CHANGED: "grid:rows:changed",
+
+  // Device layout (per-breakpoint) management
+  USER_CHANGE_DEVICE_LAYOUT: "user:change:device:layout",
+  USER_TOGGLE_DEVICE_AUTO_LAYOUT: "user:toggle:device:auto",
+  DEVICE_LAYOUT_CHANGED: "device:layout:changed",
 };

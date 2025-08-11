@@ -74,6 +74,24 @@
   flex-wrap: wrap;
 }
 
+/* Device layout controls */
+.device-layout-controls {
+  margin-top: var(--spacing-md);
+}
+.device-layout-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.device-label { font-weight: 600; color: var(--text-primary); }
+.device-select { 
+  padding: 6px 10px; 
+  border-radius: 6px; 
+  border: 1px solid var(--border-color); 
+  background-color: var(--surface-color);
+}
+.device-auto-wrapper { gap: 6px; align-items: center; }
+
 .columns-used {
   color: var(--text-primary);
   font-weight: 600;

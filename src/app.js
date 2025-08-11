@@ -28,6 +28,7 @@ import { GridControls } from "./components/grid-controls.js";
 import { ScreenSizeControls } from "./components/screen-size-controls.js";
 import { GridStatus } from "./components/grid-status.js";
 import { GridItemResizeControls } from "./components/resize-controls.js";
+import { DeviceLayoutControls } from "./components/device-layout-controls.js";
 
 /**
  * Main Grid Prototype Application Class
@@ -127,6 +128,9 @@ export class GridPrototypeApp {
 
       this.components.screenControls = new ScreenSizeControls(this.eventBus);
 
+  // New: device layout controls (per-breakpoint state selector)
+  this.components.deviceLayoutControls = new DeviceLayoutControls(this.eventBus);
+
       this.components.gridStatus = new GridStatus(
         this.modules.gridState,
         this.modules.domManager
@@ -169,6 +173,10 @@ export class GridPrototypeApp {
 
   // Rows management
   this.eventBus.on(EVENTS.USER_ADD_ROW, () => this.handleAddRow());
+
+  // Device layout events
+  this.eventBus.on(EVENTS.USER_CHANGE_DEVICE_LAYOUT, ({ device }) => this.handleChangeDeviceLayout(device));
+  this.eventBus.on(EVENTS.USER_TOGGLE_DEVICE_AUTO_LAYOUT, ({ device, enabled }) => this.handleToggleDeviceAuto(device, enabled));
 
     // Handle state changes to update UI
     this.eventBus.on(EVENTS.GRID_STATE_CHANGED, () =>
@@ -230,6 +238,7 @@ export class GridPrototypeApp {
       // Bind components to DOM and setup their event listeners
       this.components.gridControls.init();
       this.components.screenControls.init();
+  this.components.deviceLayoutControls.init();
 
       // Initialize grid state
       this.modules.gridState.currentScreenSize = CONSTANTS.DEFAULT_SCREEN_SIZE;
@@ -267,6 +276,10 @@ export class GridPrototypeApp {
 
       // Emit initialization complete event
       this.eventBus.emit(EVENTS.GRID_STATE_CHANGED);
+
+  // Also set initial device layout to default and reflect DOM
+  this.modules.gridState.setActiveDevice(CONSTANTS.DEFAULT_SCREEN_SIZE);
+  this.applyDeviceLayoutVisuals();
 
       console.log("Grid Prototype Application initialized successfully");
       console.log("Grid configuration:", gridConfig);
@@ -353,6 +366,9 @@ export class GridPrototypeApp {
    * Handle adding a new cell
    */
   handleAddCell() {
+    if (this.isActiveDeviceAuto()) {
+      return; // ignore mutations in auto layout mode
+    }
     try {
       const optimalColspan = this.modules.validator.getAddCellColspan();
 
@@ -388,10 +404,7 @@ export class GridPrototypeApp {
       // Create DOM element
       const element = this.modules.domManager.createGridItemElement(newItem);
       this.modules.domManager.animateElementAddition(element);
-  // Ensure CSS vars reflect placement
-  element.style.setProperty("--span", newItem.colspan);
-  if (newItem.start != null) element.style.setProperty("--colstart", newItem.start);
-  if (typeof newItem.order === "number") element.style.setProperty("--order", newItem.order);
+  // DOMManager already sets non-prefixed and prefixed vars for the active device
 
       // Emit events for other parts of the app to react
       this.eventBus.emit(EVENTS.GRID_ITEM_ADDED, { item: newItem, element });
@@ -404,6 +417,10 @@ export class GridPrototypeApp {
           newItem.colspan > 1 ? "s" : ""
         }`
       );
+
+  // Persist to appropriate namespace
+  this.persistActiveDeviceStateIfManual();
+  this.persistDefaultIfActive();
 
       console.log(
         `Successfully added cell with ID: ${newItem.id}, colspan: ${newItem.colspan}`
@@ -420,6 +437,7 @@ export class GridPrototypeApp {
    * Handle adding a new row
    */
   handleAddRow() {
+  if (this.isActiveDeviceAuto()) return;
     const newTotal = this.modules.gridState.addRow();
     this.modules.domManager.updateGridRows(newTotal);
     this.eventBus.emit(EVENTS.GRID_ROWS_CHANGED, { totalRows: newTotal });
@@ -427,6 +445,8 @@ export class GridPrototypeApp {
     this.modules.accessibility.announceToScreenReader(
       `Grid row ${newTotal} added`
     );
+  this.persistActiveDeviceStateIfManual();
+  this.persistDefaultIfActive();
     // Update UI components for status
     this.updateAllComponents();
   }
@@ -435,6 +455,7 @@ export class GridPrototypeApp {
    * Handle clearing all cells
    */
   handleClearAll() {
+  if (this.isActiveDeviceAuto()) return;
     try {
   const hadItems = this.modules.gridState.totalItems > 0;
   const hadExtraRows = (this.modules.gridState.totalRows || 1) > 1;
@@ -460,6 +481,8 @@ export class GridPrototypeApp {
       }
 
       console.log(`Successfully cleared ${clearedCount} cells`);
+  this.persistActiveDeviceStateIfManual();
+  this.persistDefaultIfActive();
   } catch (error) {
       console.error("Error clearing cells:", error.message);
       this.modules.accessibility.announceToScreenReader(
@@ -473,6 +496,7 @@ export class GridPrototypeApp {
    * @param {string} itemId - ID of item to remove
    */
   handleRemoveItem(itemId) {
+  if (this.isActiveDeviceAuto()) return;
     try {
       const removedItem = this.modules.gridState.removeItem(itemId);
       this.modules.domManager.removeGridItemElement(itemId);
@@ -487,6 +511,8 @@ export class GridPrototypeApp {
         `Grid item ${removedItem.internalId} removed`
       );
       console.log("Successfully removed item:", removedItem);
+  this.persistActiveDeviceStateIfManual();
+  this.persistDefaultIfActive();
     } catch (error) {
       console.error("Error removing item:", error);
       this.modules.feedback.showErrorFeedback(
@@ -505,6 +531,7 @@ export class GridPrototypeApp {
    * @param {number} newColspan - New column span value
    */
   handleResizeItem(itemId, newColspan) {
+  if (this.isActiveDeviceAuto()) return;
     try {
       const item = this.modules.gridState.getItem(itemId);
       if (!item) {
@@ -554,6 +581,10 @@ export class GridPrototypeApp {
       console.log(
         `Successfully resized item ${itemId} from ${oldColspan} to ${newColspan} columns`
       );
+  this.persistActiveDeviceStateIfManual();
+  this.persistDefaultIfActive();
+  // Ensure prefixed vars are refreshed for all devices after a resize
+  this._syncPerItemDevicePrefixedVars();
     } catch (error) {
       console.error("Error resizing item:", error.message);
       this.modules.feedback.showErrorFeedback(
@@ -570,6 +601,7 @@ export class GridPrototypeApp {
    * Handle moving an item to a new start line
    */
   handleMoveItem(itemId, targetStart, targetRow, previewFromDrag) {
+  if (this.isActiveDeviceAuto()) return;
     try {
   // Prefer 2D preview from drag phase if provided; otherwise compute fresh
   const preview = (previewFromDrag && previewFromDrag.valid)
@@ -621,6 +653,9 @@ export class GridPrototypeApp {
       this.modules.accessibility.announceToScreenReader(
         `Grid item moved to start line ${item.start}`
       );
+  this.persistActiveDeviceStateIfManual();
+  this.persistDefaultIfActive();
+  this._syncPerItemDevicePrefixedVars();
     } catch (error) {
       console.error("Error moving item:", error.message);
       this.modules.feedback.showErrorFeedback(
@@ -628,6 +663,28 @@ export class GridPrototypeApp {
         "Failed to move item"
       );
     }
+  }
+
+  persistActiveDeviceStateIfManual() {
+    const st = this.modules.gridState;
+    const dev = st.activeDevice;
+    if (!st.isDefaultDevice(dev) && st.getDeviceAuto(dev) === false) {
+      st.saveCurrentToDevice(dev);
+      this.emitDeviceCSSVariables();
+    }
+  }
+
+  persistDefaultIfActive() {
+    const st = this.modules.gridState;
+    if (st.isDefaultDevice(st.activeDevice)) {
+      st.saveDefaultBaseFromCurrent();
+    }
+  }
+
+  isActiveDeviceAuto() {
+    const st = this.modules.gridState;
+    const dev = st.activeDevice;
+    return !st.isDefaultDevice(dev) && st.getDeviceAuto(dev) === true;
   }
 
   /**
@@ -699,6 +756,187 @@ export class GridPrototypeApp {
   updateAllComponents() {
     this.components.gridControls.updateButtonStates();
     this.components.gridStatus.update();
+  }
+
+  // ---------- Device layout handling ----------
+  handleChangeDeviceLayout(device) {
+    const state = this.modules.gridState;
+    const wasDevice = state.activeDevice;
+    const wasDefault = state.isDefaultDevice(wasDevice);
+    // If leaving default, capture baseline snapshot
+    if (wasDefault) {
+      state.saveDefaultBaseFromCurrent();
+    }
+    // If leaving a non-default manual device, persist its latest live state
+    if (!wasDefault && state.getDeviceAuto(wasDevice) === false) {
+      state.saveCurrentToDevice(wasDevice);
+    }
+    state.setActiveDevice(device);
+    const isDefault = state.isDefaultDevice(device);
+
+    if (!isDefault) {
+      const auto = state.getDeviceAuto(device);
+      if (auto === false) {
+        // Manual mode: ensure a state exists, then load it into live state
+        if (!state.hasDeviceState(device)) {
+          // No state yet: copy saved default baseline into device namespace
+          state.cloneDefaultToDevice(device);
+          console.log(`Device ${device} initialized with copy of default state`);
+        }
+        // Load device state into current live state and rebuild DOM
+        state.loadDeviceState(device, { fallbackToDefaultCopy: false });
+        this.rebuildDOMFromState();
+      }
+    }
+    // If switching back to default, restore baseline state into live
+    if (isDefault) {
+      state.loadDefaultBaseToCurrent();
+      this.rebuildDOMFromState();
+    }
+
+    // Apply visuals (hide grid if auto, etc.)
+    this.applyDeviceLayoutVisuals();
+    // Inform controls of new selection and auto flag
+    const autoEnabled = isDefault ? undefined : state.getDeviceAuto(device);
+    this.eventBus.emit(EVENTS.DEVICE_LAYOUT_CHANGED, { device, isDefault, autoEnabled });
+    // Update other components
+    this.updateAllComponents();
+  }
+
+  handleToggleDeviceAuto(device, enabled) {
+    const state = this.modules.gridState;
+    state.setDeviceAuto(device, enabled);
+    if (state.activeDevice === device) {
+      if (enabled) {
+        // Switch to auto: visually hide grid, but keep default state untouched
+        this.applyDeviceLayoutVisuals();
+      } else {
+        // Switch to manual: ensure a state exists; if not, copy default
+        if (!state.hasDeviceState(device)) {
+          state.saveCurrentToDevice(device); // copy whatever current live is (likely default)
+        }
+        state.loadDeviceState(device, { fallbackToDefaultCopy: false });
+        this.rebuildDOMFromState();
+        this.applyDeviceLayoutVisuals();
+      }
+      // Refresh components
+      this.updateAllComponents();
+    }
+  }
+
+  applyDeviceLayoutVisuals() {
+    const state = this.modules.gridState;
+    const device = state.activeDevice;
+    const isDefault = state.isDefaultDevice(device);
+    const auto = isDefault ? false : state.getDeviceAuto(device);
+    const container = document.getElementById("grid-container");
+    if (!container) return;
+    // Auto-layout enabled on non-default -> hide grid container entirely
+    container.style.display = (!isDefault && auto) ? "none" : "grid";
+    // Reflect active device via data attribute when manual and non-default
+    if (!isDefault && !auto) {
+      container.setAttribute("data-device", device);
+    } else {
+      container.removeAttribute("data-device");
+    }
+    // Always expose CSS vars for all device states when available and non-auto per acceptance
+    this.emitDeviceCSSVariables();
+  }
+
+  emitDeviceCSSVariables() {
+    // Emit CSS variables for all device states if state exists and not auto
+    const root = document.documentElement;
+    const state = this.modules.gridState;
+    const devices = Object.keys(screenSizes);
+    devices.forEach((dev) => {
+      const entry = state.deviceStates?.[dev];
+      const prefix = `--${dev}-`;
+      // Clear any previous vars for this device first
+      root.style.removeProperty(prefix + "rows");
+      // For item-level vars, they are set per element, so here we only expose container-level like rows
+      if (entry && entry.state && entry.auto === false) {
+        const rows = Math.max(1, entry.state.totalRows || 1);
+        root.style.setProperty(prefix + "rows", String(rows));
+        // Note: per-item vars will be set on each item element via rebuildDOMFromState when device active.
+      }
+    });
+    // Additionally, expose per-item prefixed vars for all devices on current DOM
+    this._syncPerItemDevicePrefixedVars();
+  }
+
+  /**
+   * Ensure each item element has prefixed CSS vars for every saved manual device state.
+   * Non-prefixed vars already represent the active device (via create/update calls).
+   */
+  _syncPerItemDevicePrefixedVars() {
+    const container = document.getElementById("grid-container");
+    if (!container) return;
+    const elements = container.querySelectorAll(".item");
+    const state = this.modules.gridState;
+    const devices = Object.keys(screenSizes);
+
+    // Build a lookup map per device for quick item prop access
+    const deviceMaps = {};
+    devices.forEach((dev) => {
+      const entry = state.deviceStates?.[dev];
+      if (entry && entry.state && entry.auto === false) {
+        const map = new Map();
+        (entry.state.items || []).forEach((it) => map.set(it.id, it));
+        deviceMaps[dev] = map;
+      } else {
+        deviceMaps[dev] = null; // indicates we should clear any stale vars for this device
+      }
+    });
+
+    elements.forEach((el) => {
+      const id = el.getAttribute("data-id");
+      devices.forEach((dev) => {
+        const map = deviceMaps[dev];
+        const prefix = `--${dev}-`;
+        if (map) {
+          const it = map.get(id);
+          if (it) {
+            if (it.start != null) el.style.setProperty(prefix + "colstart", it.start);
+            el.style.setProperty(prefix + "colspan", it.colspan);
+            el.style.setProperty(prefix + "span", it.colspan); // back-compat
+            el.style.setProperty(prefix + "rowstart", it.rowstart ?? 1);
+            el.style.setProperty(prefix + "rowspan", it.rowspan ?? 1);
+          } else {
+            // Item not present in that device's state; clear to avoid stale
+            el.style.removeProperty(prefix + "colstart");
+            el.style.removeProperty(prefix + "colspan");
+            el.style.removeProperty(prefix + "span");
+            el.style.removeProperty(prefix + "rowstart");
+            el.style.removeProperty(prefix + "rowspan");
+          }
+        } else {
+          // No manual state for this device; ensure vars are cleared
+          el.style.removeProperty(prefix + "colstart");
+          el.style.removeProperty(prefix + "colspan");
+          el.style.removeProperty(prefix + "span");
+          el.style.removeProperty(prefix + "rowstart");
+          el.style.removeProperty(prefix + "rowspan");
+        }
+      });
+    });
+  }
+
+  rebuildDOMFromState() {
+    // Clear container and rebuild item elements from current state
+    const dm = this.modules.domManager;
+    const state = this.modules.gridState;
+    dm.clearGrid();
+    // Update rows var
+    dm.updateGridRows(state.totalRows);
+    // Add items
+    state.items.forEach((it) => {
+      const el = dm.createGridItemElement(it);
+      dm.animateElementAddition(el);
+    });
+    dm.syncItemOrders(state.items);
+    this.eventBus.emit(EVENTS.GRID_STATE_CHANGED);
+  // After DOM rebuild, ensure prefixed vars for all devices are reflected
+  this._syncPerItemDevicePrefixedVars();
   }
 
   /**

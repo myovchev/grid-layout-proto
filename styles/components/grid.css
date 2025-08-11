@@ -13,6 +13,9 @@
     var(--grid-rows),
     minmax(var(--grid-row-min-height, 120px), auto)
   );
+  /* Ensure auto-created rows follow the same sizing behavior */
+  grid-auto-rows: minmax(var(--grid-row-min-height, 120px), auto);
+  justify-content: stretch;
   gap: var(--grid-gap);
   margin: 0 auto;
   background-color: var(--grid-background);

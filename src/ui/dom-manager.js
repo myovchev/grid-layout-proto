@@ -74,8 +74,24 @@ export class DOMManager {
     element.style.setProperty("--rowstart", rowstart);
     element.style.setProperty("--rowspan", rowspan);
 
-    // Set CSS variable for column span
-    element.style.setProperty("--span", item.colspan);
+    // Set CSS variables for current (non-prefixed) from the active device's live state
+  element.style.setProperty("--span", item.colspan);
+  element.style.setProperty("--colspan", item.colspan);
+    if (item.start != null) element.style.setProperty("--colstart", item.start);
+    element.style.setProperty("--rowstart", item.rowstart ?? 1);
+    element.style.setProperty("--rowspan", item.rowspan ?? 1);
+    // Also set prefixed vars for active device, if any
+  try {
+      const activeDevice = window.gridApp?.modules?.gridState?.activeDevice || "desktop";
+      if (activeDevice && activeDevice !== "desktop") {
+        // Set both for compatibility
+        element.style.setProperty(`--${activeDevice}-span`, item.colspan);
+        element.style.setProperty(`--${activeDevice}-colspan`, item.colspan);
+        if (item.start != null) element.style.setProperty(`--${activeDevice}-colstart`, item.start);
+        element.style.setProperty(`--${activeDevice}-rowstart`, item.rowstart ?? 1);
+        element.style.setProperty(`--${activeDevice}-rowspan`, item.rowspan ?? 1);
+      }
+    } catch (_) { /* no-op */ }
 
     // Create item content container
     const content = document.createElement("div");
@@ -328,7 +344,8 @@ export class DOMManager {
     // Update colspan if provided
     if (properties.colspan !== undefined) {
       element.setAttribute("data-colspan", properties.colspan);
-  element.style.setProperty("--span", properties.colspan);
+      element.style.setProperty("--span", properties.colspan);
+      element.style.setProperty("--colspan", properties.colspan);
 
       // Get the internal ID from the data attribute for a clean aria-label
       const internalId = element.getAttribute("data-internal-id");
@@ -338,12 +355,26 @@ export class DOMManager {
           "aria-label",
           `Grid item ${internalId}, row ${rstart}, spans ${properties.colspan} cols × ${rspan} rows`
         );
+    // Prefixed per-device var
+      try {
+        const activeDevice = window.gridApp?.modules?.gridState?.activeDevice || "desktop";
+        if (activeDevice && activeDevice !== "desktop") {
+          element.style.setProperty(`--${activeDevice}-span`, properties.colspan);
+          element.style.setProperty(`--${activeDevice}-colspan`, properties.colspan);
+        }
+      } catch(_) {}
     }
 
     // Update start placement if provided
     if (properties.start !== undefined) {
       element.setAttribute("data-start", properties.start);
       element.style.setProperty("--colstart", properties.start);
+  try {
+        const activeDevice = window.gridApp?.modules?.gridState?.activeDevice || "desktop";
+        if (activeDevice && activeDevice !== "desktop") {
+          element.style.setProperty(`--${activeDevice}-colstart`, properties.start);
+        }
+      } catch(_) {}
     }
 
     // Update order if provided
@@ -355,10 +386,22 @@ export class DOMManager {
     if (properties.rowstart !== undefined) {
       element.setAttribute("data-rowstart", properties.rowstart);
       element.style.setProperty("--rowstart", properties.rowstart);
+  try {
+        const activeDevice = window.gridApp?.modules?.gridState?.activeDevice || "desktop";
+        if (activeDevice && activeDevice !== "desktop") {
+          element.style.setProperty(`--${activeDevice}-rowstart`, properties.rowstart);
+        }
+      } catch(_) {}
     }
     if (properties.rowspan !== undefined) {
       element.setAttribute("data-rowspan", properties.rowspan);
       element.style.setProperty("--rowspan", properties.rowspan);
+      try {
+        const activeDevice = window.gridApp?.modules?.gridState?.activeDevice || "desktop";
+        if (activeDevice && activeDevice !== "desktop") {
+          element.style.setProperty(`--${activeDevice}-rowspan`, properties.rowspan);
+        }
+      } catch(_) {}
     }
 
     // Recompute vertical handle visibility when row placement changes
@@ -396,6 +439,22 @@ export class DOMManager {
         contentDiv.textContent = properties.textContent;
       }
     }
+  }
+
+  /**
+   * Control grid container visibility (used for device auto-layout mode)
+   * @param {boolean} visible
+   */
+  setGridVisibility(visible) {
+    if (this.gridContainer) {
+      this.gridContainer.style.display = visible ? "grid" : "none";
+    }
+  }
+
+  setContainerDeviceAttr(device) {
+    if (!this.gridContainer) return;
+    if (device) this.gridContainer.setAttribute("data-device", device);
+    else this.gridContainer.removeAttribute("data-device");
   }
 
   /**

@@ -35,6 +35,19 @@
         Clear All
       </button>
     </div>
+  <!-- Device layout state selector (independent from screen preview) -->
+  <div class="device-layout-controls">
+      <div class="device-layout-row">
+        <label for="device-layout-select" class="device-label">Device layout</label>
+        <select id="device-layout-select" class="device-select" aria-label="Select device layout">
+          <!-- options populated at runtime -->
+        </select>
+        <label class="device-auto-wrapper" style="display:none;">
+          <input type="checkbox" id="device-auto-layout" checked>
+          <span>Use Auto Layout</span>
+        </label>
+      </div>
+    </div>
     <div class="grid-status">
       <span class="columns-used">
         <span id="columns-used-count">0</span>/<span id="columns-total-count"></span> columns used

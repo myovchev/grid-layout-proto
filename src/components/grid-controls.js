@@ -62,6 +62,8 @@ export class GridControls {
     this.eventBus.on(EVENTS.GRID_ITEM_REMOVED, () => this.updateButtonStates());
     this.eventBus.on(EVENTS.GRID_ITEM_UPDATED, () => this.updateButtonStates());
     this.eventBus.on(EVENTS.GRID_CLEARED, () => this.updateButtonStates());
+  // React to device layout changes (auto/manual)
+  this.eventBus.on(EVENTS.DEVICE_LAYOUT_CHANGED, () => this.updateButtonStates());
   }
 
   /**
@@ -124,7 +126,7 @@ export class GridControls {
     const gridState = window.gridApp?.modules?.gridState;
     const validator = window.gridApp?.modules?.validator;
 
-    if (!gridState || !validator) {
+  if (!gridState || !validator) {
       console.warn("GridControls: Cannot update button states - app not ready");
 
       // Set default states when app is not ready
@@ -143,9 +145,24 @@ export class GridControls {
       return;
     }
 
-    this.updateAddCellButton(gridState, validator);
-  this.updateClearAllButton(gridState);
-  this.updateAddRowButton(gridState);
+    // Disable controls when active device is non-default and auto-layout is enabled
+  const activeDevice = window.gridApp?.modules?.gridState?.activeDevice || "desktop";
+  const isDefault = activeDevice === "desktop"; // default device is fixed to desktop
+    const autoEnabled = !isDefault && window.gridApp?.modules?.gridState?.getDeviceAuto?.(activeDevice);
+    const controlsDisabled = !!autoEnabled;
+
+    // Update visibility/disabled state
+    [this.addCellBtn, this.clearAllBtn, this.addRowBtn].forEach((btn) => {
+      if (!btn) return;
+      btn.disabled = controlsDisabled || btn.disabled;
+      btn.style.visibility = controlsDisabled ? "hidden" : "visible";
+    });
+
+    if (!controlsDisabled) {
+      this.updateAddCellButton(gridState, validator);
+      this.updateClearAllButton(gridState);
+      this.updateAddRowButton(gridState);
+    }
   }
 
   /**
