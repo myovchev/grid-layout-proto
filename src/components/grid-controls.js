@@ -18,7 +18,8 @@ export class GridControls {
     // Get DOM elements
     this.addCellBtn = document.getElementById("add-cell-btn");
     this.clearAllBtn = document.getElementById("clear-all-btn");
-    this.gridActionsContainer = document.querySelector(".grid-actions");
+  this.gridActionsContainer = document.querySelector(".grid-actions");
+  this.addRowBtn = document.getElementById("add-row-btn");
 
     this.validateElements();
 
@@ -37,6 +38,16 @@ export class GridControls {
     if (!this.clearAllBtn) {
       throw new Error("Clear All button not found in DOM");
     }
+    // Add Row button is optional in older HTML; create it if missing
+    if (!this.addRowBtn && this.gridActionsContainer) {
+      const btn = document.createElement("button");
+      btn.className = "grid-btn add-row-btn";
+      btn.id = "add-row-btn";
+      btn.setAttribute("aria-label", "Add new grid row");
+      btn.innerHTML = '<span class="btn-icon">↵</span>Add Row';
+      this.gridActionsContainer.insertBefore(btn, this.clearAllBtn);
+      this.addRowBtn = btn;
+    }
   }
 
   /**
@@ -51,6 +62,8 @@ export class GridControls {
     this.eventBus.on(EVENTS.GRID_ITEM_REMOVED, () => this.updateButtonStates());
     this.eventBus.on(EVENTS.GRID_ITEM_UPDATED, () => this.updateButtonStates());
     this.eventBus.on(EVENTS.GRID_CLEARED, () => this.updateButtonStates());
+  // React to device layout changes (auto/manual)
+  this.eventBus.on(EVENTS.DEVICE_LAYOUT_CHANGED, () => this.updateButtonStates());
   }
 
   /**
@@ -89,6 +102,19 @@ export class GridControls {
         this.eventBus.emit(EVENTS.USER_CLEAR_ALL);
       }
     });
+
+    // Add Row button
+   if (this.addRowBtn) {
+      this.addRowBtn.addEventListener("click", () => {
+        this.eventBus.emit(EVENTS.USER_ADD_ROW);
+      });
+      this.addRowBtn.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          this.eventBus.emit(EVENTS.USER_ADD_ROW);
+        }
+      });
+    }
   }
 
   /**
@@ -100,7 +126,7 @@ export class GridControls {
     const gridState = window.gridApp?.modules?.gridState;
     const validator = window.gridApp?.modules?.validator;
 
-    if (!gridState || !validator) {
+  if (!gridState || !validator) {
       console.warn("GridControls: Cannot update button states - app not ready");
 
       // Set default states when app is not ready
@@ -112,11 +138,31 @@ export class GridControls {
         this.clearAllBtn.disabled = true;
         this.clearAllBtn.textContent = "Clear All";
       }
+      if (this.addRowBtn) {
+        this.addRowBtn.disabled = false;
+        this.addRowBtn.textContent = "Add Row";
+      }
       return;
     }
 
-    this.updateAddCellButton(gridState, validator);
-    this.updateClearAllButton(gridState);
+    // Disable controls when active device is non-default and auto-layout is enabled
+  const activeDevice = window.gridApp?.modules?.gridState?.activeDevice || "desktop";
+  const isDefault = activeDevice === "desktop"; // default device is fixed to desktop
+    const autoEnabled = !isDefault && window.gridApp?.modules?.gridState?.getDeviceAuto?.(activeDevice);
+    const controlsDisabled = !!autoEnabled;
+
+    // Update visibility/disabled state
+    [this.addCellBtn, this.clearAllBtn, this.addRowBtn].forEach((btn) => {
+      if (!btn) return;
+      btn.disabled = controlsDisabled || btn.disabled;
+      btn.style.visibility = controlsDisabled ? "hidden" : "visible";
+    });
+
+    if (!controlsDisabled) {
+      this.updateAddCellButton(gridState, validator);
+      this.updateClearAllButton(gridState);
+      this.updateAddRowButton(gridState);
+    }
   }
 
   /**
@@ -125,9 +171,10 @@ export class GridControls {
   updateAddCellButton(gridState, validator) {
     if (!this.addCellBtn) return;
 
-    const addColspan = validator.getAddCellColspan();
+  const addColspan = validator.getAddCellColspan();
   const canAdd = addColspan >= CONSTANTS.MIN_COLSPAN;
-  const isFull = gridState.remainingColumns === 0;
+  // Multi-row aware: grid is "full" only if even the minimum cannot fit in any row
+  const isFull = !gridState.canAddItem(CONSTANTS.MIN_COLSPAN);
 
     // Update button state
     this.addCellBtn.disabled = !canAdd;
@@ -172,9 +219,10 @@ export class GridControls {
     if (!this.clearAllBtn) return;
 
     const hasItems = gridState.totalItems > 0;
+    const hasExtraRows = (gridState.totalRows || 1) > 1;
 
     // Update button state
-    this.clearAllBtn.disabled = !hasItems;
+    this.clearAllBtn.disabled = !(hasItems || hasExtraRows);
 
     // Update button text
     const btnText = hasItems
@@ -194,13 +242,37 @@ export class GridControls {
     // Update ARIA label
     const ariaLabel = hasItems
       ? `${CONSTANTS.ARIA_LABELS.CLEAR_ALL}. Will remove ${gridState.totalItems} items`
+      : hasExtraRows
+      ? `${CONSTANTS.ARIA_LABELS.CLEAR_ALL}. Will reset rows to 1`
       : "No items to clear";
     this.clearAllBtn.setAttribute("aria-label", ariaLabel);
 
     // Update title attribute
     this.clearAllBtn.title = hasItems
       ? `Remove all ${gridState.totalItems} items from the grid`
+      : hasExtraRows
+      ? "Reset rows to 1"
       : "No items to clear";
+  }
+
+  /**
+   * Update Add Row button state
+   */
+  updateAddRowButton(gridState) {
+    if (!this.addRowBtn) return;
+    const totalRows = gridState.totalRows || 1;
+    this.addRowBtn.disabled = false; // no hard cap for now
+    const icon = this.addRowBtn.querySelector(".btn-icon");
+    const label = `Add Row (#${totalRows + 1})`;
+    if (icon) {
+      this.addRowBtn.innerHTML = "";
+      this.addRowBtn.appendChild(icon);
+      this.addRowBtn.appendChild(document.createTextNode(label));
+    } else {
+      this.addRowBtn.textContent = label;
+    }
+    this.addRowBtn.setAttribute("aria-label", `Add new grid row ${totalRows + 1}`);
+    this.addRowBtn.title = `Add a new grid row (will become row ${totalRows + 1})`;
   }
 
   /**

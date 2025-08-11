@@ -10,7 +10,7 @@
  * @type {Object}
  */
 export const CONSTANTS = {
-  MAX_COLUMNS: 9,
+  MAX_COLUMNS: 12,
   MIN_COLSPAN: 2,
   DEFAULT_COLSPAN: 3,
   DEFAULT_SCREEN_SIZE: "desktop",

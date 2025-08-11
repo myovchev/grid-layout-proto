@@ -76,20 +76,24 @@
   justify-content: center;
 }
 
-/* Add Cell Button */
-.add-cell-btn {
+/* Add Cell / Add Row Button */
+.add-cell-btn,
+.add-row-btn,
+.add-row-button {
   background-color: var(--success-color);
   color: var(--surface-color);
   border-color: var(--success-color);
 }
-
-.add-cell-btn:hover:not(:disabled) {
+.add-cell-btn:hover:not(:disabled),
+.add-row-btn:hover:not(:disabled),
+.add-row-button:hover:not(:disabled) {
   background-color: var(--success-hover);
   transform: translateY(-2px);
   box-shadow: var(--shadow-success);
 }
-
-.add-cell-btn:active {
+.add-cell-btn:active,
+.add-row-btn:active,
+.add-row-button:active {
   transform: translateY(0);
 }
 

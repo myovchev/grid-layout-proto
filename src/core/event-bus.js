@@ -108,6 +108,10 @@ export const EVENTS = {
   USER_RESIZE_START: "user:resize:start",
   USER_RESIZE_MOVE: "user:resize:move",
   USER_RESIZE_END: "user:resize:end",
+  // Vertical-specific (optional payload axis: 'y')
+  USER_RESIZE_VERTICAL_START: "user:resize:vertical:start",
+  USER_RESIZE_VERTICAL_MOVE: "user:resize:vertical:move",
+  USER_RESIZE_VERTICAL_END: "user:resize:vertical:end",
 
   // Grid item events
   GRID_ITEM_UPDATED: "grid:item:updated",
@@ -119,4 +123,14 @@ export const EVENTS = {
   GRID_ITEM_MOVED: "grid:item:moved",
   GRID_LAYOUT_CHANGED: "grid:layout:changed",
   DRAG_PREVIEW_UPDATED: "drag:preview:updated",
+
+  // Rows management
+  USER_ADD_ROW: "user:add:row",
+  GRID_ROW_ADDED: "grid:row:added",
+  GRID_ROWS_CHANGED: "grid:rows:changed",
+
+  // Device layout (per-breakpoint) management
+  USER_CHANGE_DEVICE_LAYOUT: "user:change:device:layout",
+  USER_TOGGLE_DEVICE_AUTO_LAYOUT: "user:toggle:device:auto",
+  DEVICE_LAYOUT_CHANGED: "device:layout:changed",
 };

@@ -77,10 +77,15 @@ export class ScreenSizeControls {
       });
     });
 
-    // Setup keyboard shortcuts
+    // Setup keyboard shortcuts (preview mode only)
     document.addEventListener("keydown", (event) => {
       // Check for modifier keys to avoid conflicts
       if (event.ctrlKey || event.altKey || event.metaKey) {
+        return;
+      }
+
+      // Only in preview mode
+      if (window.gridApp && window.gridApp.mode !== "preview") {
         return;
       }
 
@@ -127,6 +132,11 @@ export class ScreenSizeControls {
         button.setAttribute("aria-label", `Switch to ${config.label} view`);
       }
     });
+  // If hidden by app in Manage mode, mark aria-hidden for accessibility
+  const host = document.querySelector('.size-buttons');
+  const label = document.querySelector('.current-size');
+  if (host && host.classList.contains('hidden')) host.setAttribute('aria-hidden', 'true');
+  if (label && label.classList.contains('hidden')) label.setAttribute('aria-hidden', 'true');
   }
 
   /**

@@ -10,7 +10,16 @@
 
 <body>
   <div class="controls">
-    <h3>Screen Size Preview</h3>
+    <div class="mode-switch" role="radiogroup" aria-label="Mode">
+      <label class="mode-option">
+        <input type="radio" name="ui-mode" id="mode-manage" value="manage" checked>
+        <span>Manage</span>
+      </label>
+      <label class="mode-option">
+        <input type="radio" name="ui-mode" id="mode-preview" value="preview">
+        <span>Preview</span>
+      </label>
+    </div>
     <div class="size-buttons">
       <button class="size-btn active" data-size="desktop">Desktop</button>
       <button class="size-btn" data-size="tablet">Tablet</button>
@@ -26,10 +35,27 @@
         <span class="btn-icon">+</span>
         Add Cell
       </button>
+      <button class="grid-btn add-row-btn" id="add-row-btn" aria-label="Add new grid row">
+        <span class="btn-icon">↵</span>
+        Add Row
+      </button>
       <button class="grid-btn clear-all-btn" id="clear-all-btn" aria-label="Clear all grid cells">
         <span class="btn-icon">×</span>
         Clear All
       </button>
+    </div>
+  <!-- Device layout state selector (independent from screen preview) -->
+  <div class="device-layout-controls">
+      <div class="device-layout-row">
+        <label for="device-layout-select" class="device-label">Device layout</label>
+        <select id="device-layout-select" class="device-select" aria-label="Select device layout">
+          <!-- options populated at runtime -->
+        </select>
+        <label class="device-auto-wrapper" style="display:none;">
+          <input type="checkbox" id="device-auto-layout" checked>
+          <span>Use Auto Layout</span>
+        </label>
+      </div>
     </div>
     <div class="grid-status">
       <span class="columns-used">
@@ -37,6 +63,9 @@
       </span>
       <span class="columns-remaining">
         (<span id="columns-remaining-count">0</span> remaining)
+      </span>
+      <span class="rows-count">
+        • rows: <span id="rows-count">1</span>
       </span>
     </div>
   </div>
